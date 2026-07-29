@@ -1,0 +1,130 @@
+# ippang - agent + resource configuration for the ENGINEERING instance.
+#
+#   cp agents.conf.example agents.conf
+#
+# Sourced (not parsed) by the scripts here, so it is plain shell.
+# Secrets live in .env, never here.
+#
+# ---------------------------------------------------------------------------
+# ISOLATION MODEL: fully separate stack. keirouter is the ONLY shared resource.
+# ---------------------------------------------------------------------------
+# Enumerated on the VPS before these values were chosen:
+#
+#   bound tcp     22 53 80 443 5984 5678 6333 6334 8080 20180
+#   containers    ghiath-{couchdb,qdrant,keirouter,n8n,ntfy,caddy,
+#                 livesync-bridge,qdrant-indexer,qdrant-indexer-home}
+#   network       ghiath_default
+#   couchdb dbs   _replicator _users ghiath ghiath-home ghiath-vault
+#                 ghiath_vault vault-work
+#   qdrant colls  vault_work vault_rumahtumbuh
+#   profiles      ippang kuli nyai pakprof
+#   systemd       hermes-gateway-{ippang,kuli,nyai,pakprof}.service
+#   dns           ghiath.id router. couch. ntfy. n8n. hermes.
+#
+# Every value below sits outside all of it. scripts/preflight.sh re-proves this
+# from the live host; run it after any edit here.
+
+INSTANCE="ippang"
+
+# ---------------------------------------------------------------------------
+# The orchestrator. One long-lived profile: intake, platform confirmation,
+# provisioning. It does not write project code - it spawns a project profile.
+# ---------------------------------------------------------------------------
+ENGINEER_NAME="engineer"
+ENGINEER_MODEL="anthropic/claude-opus-4-8"
+ENGINEER_SUBAGENT_MODEL="anthropic/claude-sonnet-5"
+
+# Nominal reservation. hermes gateways are Telegram long-pollers and bind no
+# listening socket (confirmed: 8642-8645 appear in ~/ghiath/agents.conf and in
+# the Caddyfile, but nothing listens on them). Recorded so the assignment is
+# already collision-free if a future hermes exposes real HTTP.
+# 8646 is the first free slot above the personal instance's 8642-8645 block.
+ENGINEER_PORT="8646"
+
+# Confirm over Telegram before provisioning anything that costs money.
+ENGINEER_CONFIRM_GATE="1"
+
+# ---------------------------------------------------------------------------
+# Per-project profiles: "<prefix><projectname>", e.g. eng-kajian.
+# The prefix guarantees no collision with ippang/kuli/nyai/pakprof.
+# ---------------------------------------------------------------------------
+PROJECT_PROFILE_PREFIX="eng-"
+PROJECT_MODEL="anthropic/claude-sonnet-5"
+PROJECT_PORT_MIN="8650"
+PROJECT_PORT_MAX="8699"
+
+# ---------------------------------------------------------------------------
+# This instance's OWN services. Loopback ports, all verified free.
+# ---------------------------------------------------------------------------
+# CouchDB       5985  (personal: 5984)
+# Qdrant REST   6335  (personal: 6333)
+# Qdrant gRPC   6336  (personal: 6334)
+# n8n           5679  (personal: 5678)
+# ntfy          8081  (personal: 8080)
+COUCHDB_URL="http://127.0.0.1:5985"
+QDRANT_URL="http://127.0.0.1:6335"
+N8N_BASE_URL="http://127.0.0.1:5679"
+NTFY_LOCAL_URL="http://127.0.0.1:8081"
+
+# CouchDB database backing the engineering vault. This lives on the ippang
+# CouchDB server, which contains no other vault - the name only has to be
+# unique within its own server, but it is kept distinct from every personal
+# database name anyway so that a copy-pasted URL can never half-work.
+LIVESYNC_ENG_DB="ippang"
+
+# Qdrant collection, on the ippang Qdrant server.
+ENG_COLLECTION="vault_project"
+
+# ---------------------------------------------------------------------------
+# Workspace layout. Underscore-prefixed names are reserved; new-project.sh
+# refuses a project name starting with '_'.
+# ---------------------------------------------------------------------------
+IPPANG_ROOT="$HOME/ippang"
+ENG_VAULT="$HOME/ippang/vault-project"
+#   _instance/  this directory: stack config, scripts, data/
+#   _upstream/  read-only git clone of ghiath, used ONLY as a Docker build
+#               context for the qdrant-indexer image. Never compose-up here.
+#   _shared/    tooling every project may reference
+#   vault-project/  the engineering vault
+#   <project>/  one directory per project repo
+
+# ---------------------------------------------------------------------------
+# Public hostnames, served by the SHARED ghiath-caddy (see
+# caddy/Caddyfile.patch.md). The work services join ghiath_default with unique
+# work-* aliases so Caddy can reverse-proxy to them by name.
+#
+# There is no Caddy and no tunnel in THIS stack: ports 80/443 are held by
+# ghiath-caddy and cannot be bound twice, so the one proxy fronts both
+# instances under namespaced domains.
+# ---------------------------------------------------------------------------
+COUCH_PUBLIC_HOST="couch.work.ghiath.id"
+N8N_PUBLIC_HOST="n8n.work.ghiath.id"
+NTFY_PUBLIC_HOST="ntfy.work.ghiath.id"
+
+# Where the PROJECTS you build later get deployed (Cloudflare Workers/Pages),
+# not where this instance's own services live. Wholly separate concern from the
+# three hostnames above. See scripts/cloudflare-route.sh.
+PREVIEW_DOMAIN="projects.ghiath.id"
+
+# ---------------------------------------------------------------------------
+# THE ONE SHARED RESOURCE: keirouter.
+#
+# Reached over HOST LOOPBACK, not over a docker network - hermes profiles are
+# host processes. Nothing in this compose project connects to it, which is why
+# the ippang network needs no route to ghiath_default at all.
+#
+# Use a SEPARATE virtual key (create it in the keirouter dashboard, name it
+# "ippang-eng"). Sharing the personal agents' key would make this instance's
+# spend unattributable and would mean revoking it on a runaway loop also cuts
+# off the household bot.
+# ---------------------------------------------------------------------------
+KEIROUTER_BASE_URL="http://localhost:20180/v1"
+
+# ---------------------------------------------------------------------------
+# Docker. Own compose project + own private network. The public services ALSO
+# attach to the personal stack's network so the shared Caddy can reach them -
+# read-only attachment (external), never created or removed by this stack.
+# ---------------------------------------------------------------------------
+COMPOSE_PROJECT_NAME="ippang"
+DOCKER_NETWORK="ippang_default"          # private, this project owns it
+SHARED_INGRESS_NETWORK="ghiath_default"  # attached for Caddy reachability only

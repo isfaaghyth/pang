@@ -1,0 +1,176 @@
+# ippang - standalone engineering stack.
+#
+# Its own compose project, own containers, own data, own credentials. The only
+# things it shares with the personal instance are (a) keirouter, reached by the
+# host-process hermes profiles over loopback - nothing in this file touches it -
+# and (b) the shared Caddy, which reverse-proxies to the three public services
+# below by their `work-*` network name.
+#
+#   cd ~/ippang/_instance && docker compose up -d
+#
+# ---------------------------------------------------------------------------
+# NETWORKS - why two.
+# ---------------------------------------------------------------------------
+#   ippang_default (default, this project owns it): private. couchdb, qdrant,
+#       the bridge and the indexer talk to each other here and nowhere else.
+#   ghiath_shared -> ghiath_default (external: attach, do not manage): the
+#       personal stack's network. ONLY the three public-facing services join it,
+#       and only so the shared ghiath-caddy can resolve them.
+#
+# The footgun this avoids: if a service here were named `couchdb` and joined
+# ghiath_default, there would be TWO containers aliased `couchdb` on that
+# network and DNS would round-robin between them - the work bridge could then
+# write into the PERSONAL couchdb. So every service that joins the shared
+# network carries a unique `work-*` name, and the credential-holding bridge and
+# the vector store never join it at all.
+
+name: ippang
+
+services:
+  # ---------------------------------------------------------------------------
+  # CouchDB - own server, own data dir, own credentials. Public as
+  # couch.work.ghiath.id via the shared Caddy (see caddy/Caddyfile.patch.md).
+  # ---------------------------------------------------------------------------
+  work-couchdb:
+    image: couchdb:3
+    container_name: ippang-couchdb
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    ports:
+      # Loopback, for SSH-tunnel admin and for couch-init.sh. Public access is
+      # via Caddy, not this port. 5985 because the personal couchdb owns 5984.
+      - "127.0.0.1:5985:5984"
+    volumes:
+      - ./data/couchdb:/opt/couchdb/data
+    networks:
+      default:            # private ippang_default
+        aliases: [couchdb]   # so intra-stack config can still say "couchdb"
+      ghiath_shared: {}   # exposed here only as "work-couchdb"
+
+  # ---------------------------------------------------------------------------
+  # Qdrant - own vector store. PRIVATE: no public ingress, no shared network.
+  # Reach the dashboard over an SSH tunnel, exactly like the personal qdrant.
+  # ---------------------------------------------------------------------------
+  qdrant:
+    image: qdrant/qdrant
+    container_name: ippang-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6335:6333"
+      - "127.0.0.1:6336:6334"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    # default network only.
+
+  # ---------------------------------------------------------------------------
+  # n8n - own instance, own sqlite, own encryption key. Public as
+  # n8n.work.ghiath.id. Because this is a wholly separate n8n from the personal
+  # one, there is nothing to namespace against - a workflow here cannot see or
+  # bulk-operate "Ghiath Router" / "Ghiath Reminder Ack"; they live in a
+  # different process, on a different port, in a different sqlite file.
+  # ---------------------------------------------------------------------------
+  work-n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: ippang-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5679:5679"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_PORT: "5679"
+      N8N_HOST: ${N8N_HOST:-n8n.work.ghiath.id}
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-https}
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-https://n8n.work.ghiath.id/}
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-true}
+      N8N_RUNNERS_ENABLED: "true"
+      GENERIC_TIMEZONE: Asia/Jakarta
+      NTFY_URL: http://ntfy:80
+      NTFY_TOPIC: ${NTFY_ENG_TOPIC:-work-alarm}
+      NTFY_TOKEN: ${NTFY_ENG_TOKEN:-}
+    # Reach the host-process hermes orchestrator (provisioning endpoint) at 8646.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+      # Read-only: a workflow must not write into the vault the agents treat as
+      # memory. Writes go through the orchestrator's note-patch endpoint.
+      - ${ENG_VAULT}:/data/vault:ro
+    networks:
+      default: {}
+      ghiath_shared: {}   # exposed as "work-n8n"
+
+  # ---------------------------------------------------------------------------
+  # ntfy - own push server, own topic namespace, own user db. Public as
+  # ntfy.work.ghiath.id. A separate server (not a topic on the shared ntfy) so a
+  # build-failure alarm can never ring on the phones subscribed to household
+  # reminders - there is no shared ACL to misconfigure.
+  # ---------------------------------------------------------------------------
+  work-ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: ippang-ntfy
+    command: ["serve"]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.work.ghiath.id}
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./ntfy/server.yml:/etc/ntfy/server.yml:ro
+      - ./data/ntfy:/var/lib/ntfy
+    networks:
+      default:
+        aliases: [ntfy]   # so work-n8n's NTFY_URL=http://ntfy:80 resolves
+      ghiath_shared: {}   # exposed as "work-ntfy"
+
+  # ---------------------------------------------------------------------------
+  # LiveSync bridge - filesystem vault <-> the work couchdb. PRIVATE network
+  # only: it holds the CouchDB password and must never sit on a segment where a
+  # personal container could be reached. It resolves "couchdb" on ippang_default,
+  # which is unambiguously the work couchdb (the personal one is not on this
+  # network).
+  #
+  # Image reused from the personal stack's build - this image CANNOT be built on
+  # the VPS (jsr.io is behind Cloudflare, which blocks the datacenter IP, so
+  # `deno cache` fails). Reusing a built image is read-only. If it is missing:
+  #   docker save ghiath-livesync-bridge | ssh ghiath 'sudo docker load'
+  # ---------------------------------------------------------------------------
+  livesync-bridge:
+    image: ghiath-livesync-bridge
+    container_name: ippang-livesync-bridge
+    restart: unless-stopped
+    depends_on: [work-couchdb]
+    volumes:
+      - ./livesync-bridge/config.json:/app/dat/config.json:ro
+      - ${ENG_VAULT}:/app/data/vault-project
+
+  # ---------------------------------------------------------------------------
+  # Qdrant indexer - semantic index over the engineering vault only. PRIVATE.
+  # Builds locally from the read-only ../_upstream clone (plain pip, no jsr.io).
+  # ---------------------------------------------------------------------------
+  qdrant-indexer:
+    build: ../_upstream/qdrant-indexer
+    image: ippang-qdrant-indexer
+    container_name: ippang-qdrant-indexer
+    restart: unless-stopped
+    depends_on: [qdrant]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${ENG_COLLECTION:-vault_project}
+      VAULT_PATH: /vault
+      POLL_INTERVAL_SECONDS: "30"
+    volumes:
+      - ${ENG_VAULT}:/vault:ro
+
+networks:
+  default:
+    name: ippang_default
+  # The personal stack's network. external: true = "already exists, attach only,
+  # never create or remove it". `docker compose down` here therefore leaves it -
+  # and the personal stack - completely untouched. It must exist first, which on
+  # this VPS it always does (the personal stack is production and stays up).
+  ghiath_shared:
+    external: true
+    name: ghiath_default

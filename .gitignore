@@ -1,0 +1,31 @@
+# secrets & machine-local config
+_instance/.env
+_instance/agents.conf
+_instance/livesync-bridge/config.json
+**/local.properties
+**/.env
+!**/.env.example
+
+# runtime state (regenerated)
+_instance/data/
+_shared/
+_upstream/
+_instance/couchdb-config/
+
+# the vault is data, not code — ship only the templates
+vault-project/*
+!vault-project/_templates/
+
+# generated projects (each is its own repo)
+/*/
+!/_instance/
+!/vault-project/
+
+# build artifacts
+**/build/
+**/.gradle/
+**/node_modules/
+**/dist/
+.DS_Store
+__pycache__/
+*.pyc

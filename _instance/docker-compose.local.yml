@@ -1,0 +1,132 @@
+# ippang - LOCAL trial stack (macOS / Docker Desktop).
+#
+# This is a STANDALONE file, not an override of docker-compose.yml. The prod
+# file attaches to the external `ghiath_default` network, which does not exist on
+# your Mac - an override cannot cleanly remove that attachment, so local mode
+# gets its own clean file instead.
+#
+# Differences from prod, all because there is no personal instance to isolate
+# from locally:
+#   - includes keirouter (on the VPS this is the shared personal one; locally
+#     you run your own)
+#   - one network `ippang_local`, no external network, no work-* aliases needed
+#   - builds the livesync-bridge image locally (jsr.io is reachable from a Mac,
+#     so the build that fails on the VPS succeeds here)
+#   - no Caddy, no cloudflared: reach everything on 127.0.0.1 directly
+#
+#   cd ~/ippang/_instance
+#   docker compose -f docker-compose.local.yml up -d
+#
+# No sudo: Docker Desktop on macOS runs as your user.
+
+name: ippang-local
+
+services:
+  keirouter:
+    image: ghcr.io/mydisha/keirouter:latest
+    container_name: ippang-local-keirouter
+    restart: unless-stopped
+    environment:
+      KEIROUTER_MASTER_KEY: ${KEIROUTER_MASTER_KEY}
+    ports:
+      - "127.0.0.1:20180:20180"
+    volumes:
+      - ./data/keirouter:/app/data
+
+  couchdb:
+    image: couchdb:3
+    container_name: ippang-local-couchdb
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    ports:
+      - "127.0.0.1:5985:5984"
+    volumes:
+      - ./data/couchdb:/opt/couchdb/data
+
+  qdrant:
+    image: qdrant/qdrant
+    container_name: ippang-local-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6335:6333"
+      - "127.0.0.1:6336:6334"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: ippang-local-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5679:5679"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_PORT: "5679"
+      # Plain http on localhost for the trial - no TLS, no secure cookie.
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5679/
+      N8N_SECURE_COOKIE: "false"
+      N8N_RUNNERS_ENABLED: "true"
+      GENERIC_TIMEZONE: Asia/Jakarta
+    # host.docker.internal works natively on Docker Desktop; the extra_hosts
+    # line is harmless there and lets an n8n webhook reach a host-side agent.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+      - ${ENG_VAULT}:/data/vault:ro
+
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: ippang-local-ntfy
+    command: ["serve"]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      NTFY_BASE_URL: http://localhost:8081
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./data/ntfy:/var/lib/ntfy
+
+  # Built here, not reused: on a Mac the jsr.io fetch that fails on the VPS
+  # succeeds, so local mode can build the image the prod stack has to be handed.
+  livesync-bridge:
+    build:
+      context: "https://github.com/vrtmrz/livesync-bridge.git#f27f78cc09b4dcfdceb952f6a222c82d51fee31f"
+      dockerfile_inline: |
+        FROM docker.io/denoland/deno:2.6.9
+        ENV DENO_DIR=/deno-dir
+        WORKDIR /app
+        COPY --chown=deno:deno . .
+        RUN deno install
+        RUN deno cache main.ts
+        CMD ["deno", "task", "run"]
+    image: ippang-livesync-bridge-local
+    container_name: ippang-local-livesync-bridge
+    restart: unless-stopped
+    depends_on: [couchdb]
+    volumes:
+      - ./livesync-bridge/config.json:/app/dat/config.json:ro
+      - ${ENG_VAULT}:/app/data/vault-project
+
+  qdrant-indexer:
+    build: ../_upstream/qdrant-indexer
+    image: ippang-qdrant-indexer-local
+    container_name: ippang-local-qdrant-indexer
+    restart: unless-stopped
+    depends_on: [qdrant]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${ENG_COLLECTION:-vault_project}
+      VAULT_PATH: /vault
+      POLL_INTERVAL_SECONDS: "30"
+    volumes:
+      - ${ENG_VAULT}:/vault:ro
+
+networks:
+  default:
+    name: ippang_local
