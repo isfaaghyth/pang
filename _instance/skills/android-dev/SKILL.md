@@ -143,6 +143,39 @@ run. Baselines are committed at `app/src/test/screenshots/`; a mismatch writes
 `app/build/outputs/roborazzi/<name>_compare.png`, a labelled
 `Reference | Diff | New` strip that `build-report.sh` sends to Telegram.
 
+### Full-screen vs component screenshots
+
+By default Roborazzi captures a preview at the composable's **measured** size, so
+a screen made of `Text()` produces a strip of text, not a phone screen. A
+`@Preview` that sets **both** `widthDp` and `heightDp` maps to Roborazzi's
+`size()` option and renders a whole device canvas instead.
+
+The scaffold defines two annotations for this in `DevicePreviews.kt`:
+
+```kotlin
+@PhonePreview       // 411x891dp -> a 1130x2450px phone screen
+@PhoneDarkPreview   // the same, in dark mode
+@Composable
+fun HomeScreenPreview() { AppTheme { HomeScreen(...) } }
+```
+
+Choose deliberately:
+
+- **`@PhonePreview` for screens.** You want to see layout, spacing and what the
+  user actually sees.
+- **A plain `@Preview` for components** — a button, a list row, a chip. A tight
+  image makes the diff easy to read; padding it out to a phone screen just adds
+  whitespace to compare.
+
+Only add `@PhoneDarkPreview` once the screen genuinely reacts to the colour
+scheme (it draws a `Surface` or a themed background). A screen of unstyled
+`Text` renders identical pixels in both modes, so the second baseline proves
+nothing and costs a slot in the Telegram album.
+
+Density comes from the Robolectric config in `app/build.gradle.kts`
+(`RobolectricDeviceQualifiers.Pixel5`, 2.75x). The Robolectric SDK there is
+pinned to 35 on purpose: SDK 36 requires JDK 21 and the toolchain is 17.
+
 A changed screenshot is not automatically a bug. If the UI change was intended,
 re-record with `recordRoborazziDebug` and say that you did.
 

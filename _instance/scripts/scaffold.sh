@@ -224,11 +224,65 @@ add_screenshot_testing() {
 	        "  generateComposePreviewRobolectricTests {\n"
 	        "    enable = true\n"
 	        f'    packages = listOf("{pkg}")\n'
+	        "    // Pixel 5 gives previews a real phone's density (2.75x), so a\n"
+	        "    // @PhonePreview at 411x891dp renders 1130x2450px like the device.\n"
+	        "    // SDK is pinned to 35: Robolectric needs JDK 21 for 36, and the\n"
+	        "    // toolchain here is 17.\n"
+	        "    robolectricConfig = mapOf(\n"
+	        "      \"sdk\" to \"[35]\",\n"
+	        "      \"qualifiers\" to \"RobolectricDeviceQualifiers.Pixel5\",\n"
+	        "    )\n"
 	        "  }\n"
 	        "}\n")
 	    build.write_text(b)
 	PYEOF
-	did "screenshot testing wired (roborazzi $ROBORAZZI_VER, JVM-rendered)"
+	# --- device-sized previews ---------------------------------------------
+	# By default Roborazzi captures a preview at the composable's MEASURED size,
+	# so a Text() screenshot is a strip of text, not a screen. A @Preview that
+	# sets BOTH widthDp and heightDp maps to Roborazzi's size() option and
+	# renders a full device canvas instead. These two annotations make that the
+	# house convention rather than something to remember per preview.
+	cat > "$PROJ_DIR/app/src/main/java/$PKG_PATH/DevicePreviews.kt" <<EOF
+package $PKG
+
+import android.content.res.Configuration
+import androidx.compose.ui.tooling.preview.Preview
+
+/**
+ * Render a preview as a whole phone screen (411x891dp, the Pixel 5 viewport)
+ * rather than cropped to the composable's own size.
+ *
+ * Use this for screens. For a single component - a button, a list row - a plain
+ * [Preview] is better: a tight image makes a diff easier to read.
+ */
+@Preview(name = "phone", showBackground = true, widthDp = 411, heightDp = 891)
+annotation class PhonePreview
+
+/**
+ * [PhonePreview] in dark mode. Add this alongside [PhonePreview] once the screen
+ * actually reacts to the colour scheme - i.e. it draws a Surface or a themed
+ * background. On a screen that only draws unstyled Text, dark and light render
+ * identical pixels and you have paid for a second baseline that proves nothing.
+ */
+@Preview(
+    name = "phone-dark",
+    showBackground = true,
+    widthDp = 411,
+    heightDp = 891,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+annotation class PhoneDarkPreview
+EOF
+
+	# The CLI template ships a screen-level preview measured to its content;
+	# promote it to a full-screen light/dark pair.
+	local SCREEN="$PROJ_DIR/app/src/main/java/$PKG_PATH/ui/main/MainScreen.kt"
+	if [ -f "$SCREEN" ]; then
+		perl -0777 -i -pe "s/\Qimport androidx.compose.ui.tooling.preview.Preview\E/import androidx.compose.ui.tooling.preview.Preview\nimport $PKG.PhonePreview/" "$SCREEN"
+		perl -0777 -i -pe 's/\@Preview\(showBackground = true, widthDp = 340\)/\@PhonePreview/' "$SCREEN"
+	fi
+
+	did "screenshot testing wired (roborazzi $ROBORAZZI_VER, full-device previews)"
 }
 
 # ---------------------------------------------------------------------------

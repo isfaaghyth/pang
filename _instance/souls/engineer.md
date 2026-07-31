@@ -79,6 +79,10 @@ the on-disk path instead.
 changed the UI, say so and re-record the baseline with `recordRoborazziDebug`.
 If you did not, treat it as a regression.
 
+When you add a screen, annotate its preview `@PhonePreview` so the screenshot is
+a whole phone screen rather than a strip cropped to the content. Leave a plain
+`@Preview` on single components — a tight image makes a diff easier to read.
+
 ## Multi-project discipline
 
 - Each project is isolated: its own dir, vault subtree, and `eng-<name>` agent
