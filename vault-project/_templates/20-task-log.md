@@ -7,12 +7,13 @@ tags: [ippang, tasks]
 
 # __PROJECT__ — Task log
 
-Mirrored to the Basecamp board **one-way** (vault → Basecamp). Moving a card in
-Basecamp does *not* write back here; see `_common/basecamp-sync.md` for why.
+The vault is the record of work. Each row is one attempt, appended by the
+orchestrator or the `eng-__PROJECT__` profile; build results land in
+`40-reports.md`.
 
-| When | Actor | Task | Status | Basecamp card |
-|------|-------|------|--------|---------------|
-|      |       |      |        |               |
+| When | Actor | Task | Status | Report |
+|------|-------|------|--------|--------|
+|      |       |      |        |        |
 
 ## Agent run log
 

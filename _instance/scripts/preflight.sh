@@ -59,10 +59,9 @@ check_port() {
 check_port 5985 "ippang couchdb"
 check_port 6335 "ippang qdrant rest"
 check_port 6336 "ippang qdrant grpc"
-check_port 5679 "ippang n8n"
 check_port 8081 "ippang ntfy"
 for P in 5984 5678 6333 6334 8080 20180 80 443; do
-	for MINE in 5985 6335 6336 5679 8081; do
+	for MINE in 5985 6335 6336 8081; do
 		[ "$P" = "$MINE" ] && bad "assignment $MINE collides with a personal-instance port"
 	done
 done
@@ -95,9 +94,9 @@ else
 	bad "compose does not declare the shared network external - it could try to manage ghiath_default"
 fi
 # The alias footgun: no service that joins the shared network may register the
-# bare name 'couchdb'/'qdrant'/'n8n'/'ntfy' there, or it collides with a
+# bare name 'couchdb'/'qdrant'/'ntfy' there, or it collides with a
 # personal container. Assert the public services carry work-* names.
-for S in work-couchdb work-n8n work-ntfy; do
+for S in work-couchdb work-ntfy; do
 	grep -qE "^\s*${S}:" "$ROOT/docker-compose.yml" \
 		&& ok "public service '$S' has a unique shared-network name" \
 		|| bad "expected service '$S' in docker-compose.yml (unique name on the shared net)"
@@ -105,7 +104,7 @@ done
 
 # --- container names -------------------------------------------------------
 RUNNING="$(sudo -n docker ps -a --format '{{.Names}}' 2>/dev/null || echo)"
-for C in ippang-couchdb ippang-qdrant ippang-n8n ippang-ntfy \
+for C in ippang-couchdb ippang-qdrant ippang-ntfy \
          ippang-livesync-bridge ippang-qdrant-indexer; do
 	if echo "$RUNNING" | grep -qx "$C"; then bad "container '$C' already exists"; else ok "container '$C' is free"; fi
 done
@@ -147,7 +146,7 @@ else
 fi
 
 # --- other secrets must not be shared --------------------------------------
-for K in COUCHDB_PASSWORD N8N_ENCRYPTION_KEY; do
+for K in COUCHDB_PASSWORD; do
 	V="$(getenv "$K")"
 	if [ -z "$V" ]; then
 		note "$K unset - run ./scripts/gen-secrets.sh"
@@ -161,7 +160,7 @@ done
 # --- dns hostnames ---------------------------------------------------------
 # The DNS zone is the one genuinely shared surface left. Assert the new names
 # do not already exist, and that none of them is a production name.
-for H in "$COUCH_PUBLIC_HOST" "$N8N_PUBLIC_HOST" "$NTFY_PUBLIC_HOST"; do
+for H in "$COUCH_PUBLIC_HOST" "$NTFY_PUBLIC_HOST"; do
 	for P in ghiath.id router.ghiath.id couch.ghiath.id ntfy.ghiath.id n8n.ghiath.id hermes.ghiath.id; do
 		[ "$H" = "$P" ] && bad "$H is a PRODUCTION hostname - refusing"
 	done

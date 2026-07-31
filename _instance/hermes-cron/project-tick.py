@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """ippang project tick - run by `hermes cron` in --no-agent mode, every minute.
 
-This is the TRIGGER for the engineering agentic workflow. It replaces the n8n
-"vault watch" design, for the same reason the ghiath instance moved its handoffs
-off n8n: hermes agents have NO HTTP endpoint. The gateway is a Telegram
-long-poller and binds nothing, so a webhook aimed at 127.0.0.1:8646 hits a dead
-port. A detached CLI one-shot (`hermes -p <profile> -z <prompt>`) is how you
-invoke an agent from a script.
+This is the TRIGGER for the engineering agentic workflow. It is a tick script
+rather than a webhook because hermes agents have NO HTTP endpoint: the gateway
+is a Telegram long-poller and binds nothing, so a webhook aimed at
+127.0.0.1:8646 hits a dead port. A detached CLI one-shot
+(`hermes -p <profile> -z <prompt>`) is how you invoke an agent from a script.
 
 Two jobs:
 

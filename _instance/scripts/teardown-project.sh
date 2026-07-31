@@ -5,7 +5,7 @@
 #
 #   ./scripts/teardown-project.sh <projectname> [--archive|--destroy]
 #
-#   --archive  (default) Reversible. Basecamp project archived, Cloudflare
+#   --archive  (default) Reversible. Cloudflare
 #              route removed, containers/profiles stopped. Code, vault notes
 #              and remote databases are KEPT. This is what "abandoned project"
 #              should almost always mean.
@@ -50,7 +50,7 @@ case "$NAME" in
 esac
 [ -d "$PROJ_DIR" ] || [ -d "$VAULT_DIR" ] || { echo "FATAL: no such project '$NAME'" >&2; exit 1; }
 
-step "1/7  Stop the project agent"
+step "1/6  Stop the project agent"
 if [ -d "$HOME/.hermes/profiles/$PROFILE" ]; then
 	# Project profiles have no gateway, but stop defensively in case one was
 	# installed by hand.
@@ -64,18 +64,13 @@ else
 	skip "no profile $PROFILE"
 fi
 
-step "2/7  Cloudflare preview route"
+step "2/6  Cloudflare preview route"
 "$ROOT/scripts/cloudflare-route.sh" delete "$NAME" || skip "no route, or already removed"
 
-step "3/7  Basecamp"
-# Archive, never delete - the spec is explicit, and a Basecamp project holds
-# the decision history that outlives the code.
-"$ROOT/scripts/basecamp-sync.sh" archive-project "$NAME" || skip "no Basecamp project"
-
-step "4/7  Analytics / APM"
+step "3/6  Analytics / APM"
 "$ROOT/scripts/provision-infra.sh" --teardown "$NAME" "$MODE"
 
-step "5/7  Qdrant points"
+step "4/6  Qdrant points"
 # Delete only this project's vectors, by payload filter. The collection itself
 # stays: it holds every other project's index.
 curl -sf -X POST "$QDRANT_URL/collections/$ENG_COLLECTION/points/delete?wait=true" \
@@ -83,7 +78,7 @@ curl -sf -X POST "$QDRANT_URL/collections/$ENG_COLLECTION/points/delete?wait=tru
 	-d "{\"filter\":{\"must\":[{\"key\":\"project\",\"match\":{\"value\":\"$NAME\"}}]}}" >/dev/null \
 	&& did "removed '$NAME' points from $ENG_COLLECTION" || skip "qdrant unreachable"
 
-step "6/7  Vault notes"
+step "5/6  Vault notes"
 # Moved, not deleted, and moved WITHIN the vault so the change replicates to
 # your devices as a rename rather than a mass deletion.
 if [ -d "$VAULT_DIR" ]; then
@@ -94,7 +89,7 @@ else
 	skip "no vault subtree"
 fi
 
-step "7/7  Project directory"
+step "6/6  Project directory"
 if [ "$MODE" = "--destroy" ]; then
 	printf '  Type the project name to permanently delete %s: ' "$PROJ_DIR"
 	read -r CONFIRM

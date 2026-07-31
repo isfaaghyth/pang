@@ -4,7 +4,7 @@ description: "Build, test, lint and package Android and Kotlin Multiplatform app
 version: 1.0.0
 author: ippang
 license: MIT
-platforms: [linux]
+platforms: [linux, darwin]
 metadata:
   hermes:
     tags: [Android, Kotlin, KMP, Gradle, Mobile, Engineering, adb]
@@ -23,52 +23,132 @@ Every Android task starts by sourcing the shared env file the installer wrote:
 
 ```bash
 source ~/ippang/_shared/android-env.sh
-adb --version        # confirms the toolchain is live
+adb --version                    # confirms the toolchain is live
+android --no-metrics info        # sdk path, version, connected devices
 ```
 
 If that file does not exist, the SDK was never installed — tell the user to run
 `~/ippang/_instance/scripts/install-android-sdk.sh` once, and stop. Do not try to
 install the SDK yourself inside a project task.
 
-`ANDROID_HOME`, `JAVA_HOME` and `sdkmanager`/`adb`/`gradle` come from that file.
-For Gradle specifically you usually do not even need the env: `new-project.sh`
-writes `local.properties` with `sdk.dir=...` into each Android project, which is
-all `./gradlew` needs to find the SDK.
+`ANDROID_HOME`, `JAVA_HOME` and `adb` come from that file. For Gradle
+specifically you usually do not even need the env: `scaffold.sh` writes
+`local.properties` with `sdk.dir=...` into each project, which is all
+`./gradlew` needs to find the SDK.
+
+Always pass `--no-metrics` to `android`. It reports command and flag usage to
+Google by default, and this is an unattended box.
+
+## Official guidance: `android docs` and `android skills`
+
+Before guessing at an API, ask the Android Knowledge Base — it is current, and
+your training data is not:
+
+```bash
+android --no-metrics docs search "edge to edge insets compose"
+android --no-metrics docs fetch <kb-url>
+```
+
+There is also a library of official task skills (`android skills list`,
+`android skills find <keyword>`) covering things like `testing-setup`,
+`agp-9-upgrade`, `edge-to-edge`, `migrate-xml-views-to-jetpack-compose` and
+`r8-analyzer`. `android skills add <name> --project <dir>` installs one into a
+project. Use `find`/`list` to discover, and read the skill before acting on it.
+
+## SDK packages
+
+`android sdk` replaces hand-driven `sdkmanager`; it accepts licences itself and
+is a no-op for anything already installed:
+
+```bash
+android --no-metrics sdk list <pattern>
+android --no-metrics sdk install platforms/android-36 build-tools/36.0.0
+android --no-metrics sdk update
+```
 
 ## Scaffolding a new Android or KMP project
 
-Prefer the project's own `gradlew` wrapper once it exists — never a system
-`gradle`, so the build is reproducible. To create a fresh project, in order of
-preference:
+Do not hand-write a skeleton. `scaffold.sh` produces both shapes, already
+carrying this instance's package id, memory ceiling and test wiring:
 
-1. **Kotlin Multiplatform** (the house default for mobile — Android + iOS from
-   one codebase): use the KMP wizard output layout, or the
-   `kotlin-multiplatform-library`/`org.jetbrains.kotlin.multiplatform` Gradle
-   plugin. A minimal KMP app has `shared/`, `androidApp/`, and `iosApp/`.
-2. **Android-only**: an `app/` module with the `com.android.application`
-   plugin, `compileSdk 35`, `minSdk 24` unless told otherwise, Jetpack Compose
-   for UI unless the user asks for XML views.
+```bash
+~/ippang/_instance/scripts/scaffold.sh <name> android --i-confirm-mobile-cost
+~/ippang/_instance/scripts/scaffold.sh <name> kmp     --i-confirm-mobile-cost
+```
 
-Always write these so the build is self-contained:
+**Android** comes from `android create` (the CLI's `empty-activity` template):
+a single `app/` module on AGP 9, Compose, Navigation 3, an MVVM `ui/`+`data/`
+split, and both `src/test/` and `src/androidTest/` populated.
 
-- `local.properties` with `sdk.dir=$ANDROID_HOME` (git-ignored — it is
-  machine-specific; never commit it).
-- `gradle/wrapper/gradle-wrapper.properties` pinned to a specific Gradle
-  version, and commit the wrapper so `./gradlew` is reproducible.
-- `gradle/libs.versions.toml` — use a version catalog, do not scatter versions
-  across build files.
+**KMP** is written by this repo: `shared/` holds all the Compose Multiplatform
+UI and targets android + iOS + wasmJs; `androidApp/` is a thin launcher.
+They are separate modules on purpose — **since AGP 9 `com.android.application`
+cannot be applied to the same module as `org.jetbrains.kotlin.multiplatform`**,
+so `shared/` uses `com.android.kotlin.multiplatform.library` instead. Also note
+AGP 9 applies Kotlin itself: adding `org.jetbrains.kotlin.android` now fails the
+build.
+
+There is no KMP option in `android create`, and the JetBrains KMP wizard at
+kmp.jetbrains.com has no usable API (its download is a browser form posting an
+opaque serialized spec), which is why this one is hand-written.
+
+Prefer the project's own `gradlew` wrapper — never a system `gradle`, so the
+build is reproducible. Keep the build self-contained: `local.properties` with
+`sdk.dir=` (git-ignored, never committed), a pinned wrapper, and all versions in
+`gradle/libs.versions.toml` rather than scattered across build files.
 
 ## The core loop
+
+For anything you are going to report on, use the wrapper script — it runs the
+right tasks for the project shape and reports to Telegram in one step:
+
+```bash
+~/ippang/_instance/scripts/build-report.sh <project> [variant]
+```
+
+Underneath, per shape:
 
 ```bash
 cd ~/ippang/<project>
 
-./gradlew tasks --all            # discover what the project defines
-./gradlew :app:assembleDebug     # build a debug APK
-./gradlew testDebugUnitTest      # JVM unit tests (fast, no device)
+# android (single app/ module)
+./gradlew assembleDebug          # -> app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest      # unit AND screenshot tests, one JUnit XML
+./gradlew verifyRoborazziDebug   # compare previews against committed baselines
+./gradlew recordRoborazziDebug   # accept the current previews as the baseline
+
+# kmp (shared/ + androidApp/)
+./gradlew :androidApp:assembleDebug
+./gradlew :shared:testAndroidHostTest        # the only task that RUNS commonTest here
+./gradlew :shared:wasmJsBrowserDistribution  # web bundle
+
+./gradlew tasks --all            # when a task name is not what you expected
 ./gradlew lint                   # Android lint; report at app/build/reports/lint/
-./gradlew ktlintCheck detekt     # if the project configures them
 ```
+
+**iOS does not build on this box.** The KMP scaffold emits `iosApp/` and the
+iOS framework targets, but linking Kotlin/Native for Apple needs macOS and
+Xcode. On the VPS, build Android and web; say so plainly rather than reporting
+an iOS failure as a code problem.
+
+## Screenshot testing (Compose previews)
+
+This is the one visual regression check a headless box can do, because
+**Roborazzi renders through Robolectric on the JVM — no device, no emulator.**
+
+The scaffold wires `io.github.takahirom.roborazzi` with its preview scanner, so
+every `@Preview` in the app is captured automatically; there is no hand-written
+screenshot test to keep in sync. Add a `@Preview` and it is covered on the next
+run. Baselines are committed at `app/src/test/screenshots/`; a mismatch writes
+`app/build/outputs/roborazzi/<name>_compare.png`, a labelled
+`Reference | Diff | New` strip that `build-report.sh` sends to Telegram.
+
+A changed screenshot is not automatically a bug. If the UI change was intended,
+re-record with `recordRoborazziDebug` and say that you did.
+
+Do **not** reach for `com.android.compose.screenshot` (the official plugin).
+On AGP 9 / Gradle 9 its task runs but discovers zero previews — Google removed
+it from their own `android/androidify` sample for this reason.
 
 Package for release:
 
@@ -113,18 +193,23 @@ adb logcat --pid=$(adb shell pidof <app.package.id>)   # scoped logs
 ```
 
 If no device is connected, do NOT attempt instrumented tests — say so and offer
-to run the JVM unit tests and lint instead.
+to run the unit tests, screenshot tests and lint instead. Those three need no
+device and cover most of what an instrumented run would have told you.
 
 ## Reporting
 
-After a build, summarize into the project's vault notes: the Gradle task run,
-pass/fail, the APK/AAB path under `build/outputs/`, and any lint/test failures
-with the file:line. Keep secrets and full logs out of the vault — link to the
-log path on disk instead.
+`build-report.sh` already writes the structured entry into the project's
+`40-reports.md` and sends the summary, APK and screenshots to Telegram. Add
+prose to `20-task-log.md` for what you attempted and why — the parts a script
+cannot know. Keep secrets and full logs out of the vault; link the on-disk log
+path instead.
 
 ## What NOT to do here
 
 - Do not download an emulator or system image — it cannot run headless.
+  Screenshot tests do not need one; that is the whole point of Roborazzi.
+- Do not add `org.jetbrains.kotlin.android` to an AGP 9 project — AGP applies
+  Kotlin itself and the plugin now hard-fails the build.
 - Do not use a globally-installed `gradle`; always the project `./gradlew`.
 - Do not commit `local.properties`, a keystore, or `.env`.
 - Do not put SDK licenses or tokens into a vault note.

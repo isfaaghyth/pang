@@ -84,7 +84,7 @@ Add six A records in the `ghiath.id` zone, all → `43.159.42.70`:
 
 ```
 couch.personal.ghiath.id   n8n.personal.ghiath.id   ntfy.personal.ghiath.id
-couch.work.ghiath.id       n8n.work.ghiath.id       ntfy.work.ghiath.id
+couch.work.ghiath.id       ntfy.work.ghiath.id
 ```
 
 Leave the old `couch/n8n/ntfy.ghiath.id` records in place for now (delete them
@@ -92,7 +92,7 @@ in Phase 6, after cutover is proven).
 
 ```bash
 # Wait until all six resolve before touching Caddy, or Let's Encrypt rate-limits.
-for h in couch.personal n8n.personal ntfy.personal couch.work n8n.work ntfy.work; do
+for h in couch.personal n8n.personal ntfy.personal couch.work ntfy.work; do
   printf '%s -> %s\n' "$h.ghiath.id" "$(dig +short $h.ghiath.id | tail -1)"
 done
 ```
@@ -110,7 +110,7 @@ ssh ghiath
 cd ~/ghiath
 
 # 3a. Edit caddy/Caddyfile: rename couch/n8n/ntfy.ghiath.id -> *.personal., and
-#     add the three *.work. blocks (work-couchdb:5984, work-n8n:5679, work-ntfy:80).
+#     add the two *.work. blocks (work-couchdb:5984, work-ntfy:80).
 $EDITOR caddy/Caddyfile
 
 # 3b. Edit .env: move the three hostnames the personal services advertise.
@@ -160,12 +160,11 @@ cp agents.conf.example agents.conf
 cp .env.example .env && chmod 600 .env
 
 # Fresh secrets — NEW values, never copied from ghiath.
-./scripts/gen-secrets.sh          # paste COUCHDB_PASSWORD + N8N_ENCRYPTION_KEY into .env
+./scripts/gen-secrets.sh          # paste COUCHDB_PASSWORD into .env
 
 $EDITOR .env
 #   Required now (stack won't come up without them):
 #     COUCHDB_PASSWORD          (from gen-secrets)
-#     N8N_ENCRYPTION_KEY        (from gen-secrets)
 #     ENG_TELEGRAM_BOT_TOKEN    (a NEW @BotFather bot — not either ghiath bot)
 #     TELEGRAM_CHAT_ID          (@userinfobot)
 #     KEIROUTER_VIRTUAL_KEY     (router.ghiath.id -> new virtual key "ippang-eng")
@@ -193,17 +192,6 @@ cd ~/ippang/_instance
 ./scripts/provision.sh
 ```
 
-`provision.sh` will pause at the n8n step if `N8N_API_KEY` is unset (it is).
-Do this when prompted:
-
-```bash
-# Open the new n8n and create the OWNER ACCOUNT immediately (until it exists,
-# anyone reaching the URL can claim it):
-#   https://n8n.work.ghiath.id
-# Then Settings -> API -> Create API Key, paste into .env as N8N_API_KEY, and:
-./scripts/n8n-import.sh
-```
-
 Set up the ippang ntfy publisher (it starts deny-all):
 
 ```bash
@@ -217,9 +205,7 @@ sudo docker exec ippang-ntfy ntfy token add ippang   # paste tk_... into .env NT
 ```
 
 **✅ Checkpoint 5:** `validate.sh` ends `N passed, 0 failed`. Sections 2
-(network topology) and 7 (personal intact) MUST be clean. Then activate the two
-`[ippang]` workflows in the n8n UI (not before — a half-configured trigger must
-not fire).
+(network topology) and 7 (personal intact) MUST be clean.
 
 ---
 
@@ -232,7 +218,7 @@ a note you write becomes a provisioned project.
 gateway is a Telegram long-poller and binds nothing — so an agent is invoked by
 a detached CLI one-shot, `hermes -p <profile> -z <prompt>`. The trigger is a
 `hermes cron` tick script, the same mechanism ghiath uses for reminders and
-handoffs. n8n is NOT in this path.
+handoffs.
 
 ```bash
 cd ~/ippang/_instance
@@ -340,14 +326,13 @@ created with platform `android` or `kmp` automatically get `local.properties`
 | 4.2 Isolation | `workspace.root`/`deny` per `eng-<project>` profile | **working** |
 | 4.3 Platform confirm | orchestrator asks over Telegram; mobile gate in `new-project.sh` | **working** |
 | Android toolchain | `install-android-sdk.sh` + `android-dev` skill + souls | **working** |
-| 4.4 Scaffolding | `scaffold.sh` (web + android/kmp) | stub (exit 2) |
+| 4.4 Scaffolding | `scaffold.sh` (android via `android create`, kmp, web) | ✅ working |
 | 4.4 Infra provisioning | `provision-infra.sh` (Supabase/Railway/OpenPanel/SigNoz) | stub (exit 2) |
 | 4.4 Preview deploy | `cloudflare-route.sh` | **written**, needs `CLOUDFLARE_*` |
-| 4.4/5 Basecamp | `basecamp-sync.sh` + optional n8n webhook | stub (exit 2) |
 | 4.5 Docs/reporting | vault templates + tick reports terminal status | **working** |
 
 The loop runs end-to-end today through platform confirmation and project/profile
-creation. The four stubs `exit 2` on purpose, so a run stops visibly instead of
+creation. The remaining stubs `exit 2` on purpose, so a run stops visibly instead of
 claiming a project was provisioned when no infrastructure was created. They need
 live provider credentials before they can be written and tested.
 

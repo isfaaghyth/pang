@@ -11,7 +11,7 @@
 # Enumerated on the VPS before these values were chosen:
 #
 #   bound tcp     22 53 80 443 5984 5678 6333 6334 8080 20180
-#   containers    ghiath-{couchdb,qdrant,keirouter,n8n,ntfy,caddy,
+#   containers    ghiath-{couchdb,qdrant,keirouter,ntfy,caddy,
 #                 livesync-bridge,qdrant-indexer,qdrant-indexer-home}
 #   network       ghiath_default
 #   couchdb dbs   _replicator _users ghiath ghiath-home ghiath-vault
@@ -19,7 +19,7 @@
 #   qdrant colls  vault_work vault_rumahtumbuh
 #   profiles      ippang kuli nyai pakprof
 #   systemd       hermes-gateway-{ippang,kuli,nyai,pakprof}.service
-#   dns           ghiath.id router. couch. ntfy. n8n. hermes.
+#   dns           ghiath.id router. couch. ntfy. hermes.
 #
 # Every value below sits outside all of it. scripts/preflight.sh re-proves this
 # from the live host; run it after any edit here.
@@ -59,11 +59,9 @@ PROJECT_PORT_MAX="8699"
 # CouchDB       5985  (personal: 5984)
 # Qdrant REST   6335  (personal: 6333)
 # Qdrant gRPC   6336  (personal: 6334)
-# n8n           5679  (personal: 5678)
 # ntfy          8081  (personal: 8080)
 COUCHDB_URL="http://127.0.0.1:5985"
 QDRANT_URL="http://127.0.0.1:6335"
-N8N_BASE_URL="http://127.0.0.1:5679"
 NTFY_LOCAL_URL="http://127.0.0.1:8081"
 
 # CouchDB database backing the engineering vault. This lives on the ippang
@@ -98,12 +96,11 @@ ENG_VAULT="$HOME/ippang/vault-project"
 # instances under namespaced domains.
 # ---------------------------------------------------------------------------
 COUCH_PUBLIC_HOST="couch.work.ghiath.id"
-N8N_PUBLIC_HOST="n8n.work.ghiath.id"
 NTFY_PUBLIC_HOST="ntfy.work.ghiath.id"
 
 # Where the PROJECTS you build later get deployed (Cloudflare Workers/Pages),
 # not where this instance's own services live. Wholly separate concern from the
-# three hostnames above. See scripts/cloudflare-route.sh.
+# hostnames above. See scripts/cloudflare-route.sh.
 PREVIEW_DOMAIN="projects.ghiath.id"
 
 # ---------------------------------------------------------------------------

@@ -98,7 +98,7 @@ if [ "${1:-}" = "project" ]; then
 fi
 
 h "1. Stack is up, and is its own project"
-for C in ippang-couchdb ippang-qdrant ippang-n8n ippang-ntfy \
+for C in ippang-couchdb ippang-qdrant ippang-ntfy \
          ippang-livesync-bridge ippang-qdrant-indexer; do
 	chk "$C running" "sudo -n docker ps --filter name=^${C}$ --filter status=running -q | grep -q ."
 done
@@ -106,12 +106,12 @@ chk "compose project 'ippang' exists"  "sudo -n docker compose ls | grep -q '^ip
 chk "private network ippang_default exists" "sudo -n docker network inspect ippang_default"
 
 h "2. Network topology is as designed"
-# Design: only the three public services join the shared network, under work-*
+# Design: only the public services join the shared network, under work-*
 # names. The credential-holding bridge, the vector store and its indexer stay
 # private. This section proves that split, and proves no NAME collision on the
 # shared network (the footgun that could send the work bridge to the personal
 # couchdb).
-for C in ippang-couchdb ippang-n8n ippang-ntfy; do
+for C in ippang-couchdb ippang-ntfy; do
 	sudo -n docker network inspect ghiath_default -f '{{range .Containers}}{{.Name}} {{end}}' 2>/dev/null | grep -q "$C" \
 		&& ok "$C is on the shared network (Caddy can reach it)" \
 		|| no "$C is NOT on the shared network - Caddy cannot proxy it"
@@ -123,10 +123,10 @@ for C in ippang-livesync-bridge ippang-qdrant ippang-qdrant-indexer; do
 done
 # No bare 'couchdb' alias on the shared network except the personal one, and the
 # work couchdb must be reachable there ONLY as work-couchdb.
-if sudo -n docker exec ippang-n8n sh -c 'getent hosts work-couchdb' >/dev/null 2>&1; then
-	ok "work-couchdb resolves from ippang-n8n (unique shared-net name)"
+if sudo -n docker exec ippang-ntfy sh -c 'getent hosts work-couchdb' >/dev/null 2>&1; then
+	ok "work-couchdb resolves from ippang-ntfy (unique shared-net name)"
 else
-	no "work-couchdb does not resolve - Caddy block and vault-watch will fail"
+	no "work-couchdb does not resolve - the Caddy block will fail"
 fi
 # The bridge, on the private net, must resolve 'couchdb' to the WORK couchdb and
 # nothing else (the personal couchdb is not on ippang_default).
@@ -179,7 +179,7 @@ if hermes -p "$ENGINEER_NAME" -z "reply with the single word: ok" 2>&1 | grep -q
 else
 	no "agent did not respond - check the virtual key and keirouter logs"
 fi
-for H in "$COUCH_PUBLIC_HOST" "$N8N_PUBLIC_HOST"; do
+for H in "$COUCH_PUBLIC_HOST"; do
 	chk "https://$H reachable via shared Caddy" "curl -sfo /dev/null -w '%{http_code}' https://$H | grep -qE '^(2|3|401)'"
 done
 

@@ -1,8 +1,8 @@
 ---
 # ---------------------------------------------------------------------------
 # This frontmatter is the SOURCE OF TRUTH for the project's lifecycle.
-# n8n polls the CouchDB changes feed for edits to `status` and mirrors them to
-# Basecamp. Nothing else writes this field except the orchestrator and you.
+# hermes-cron/project-tick.py watches this field and spawns the project agent
+# on a transition. Nothing else writes it except the orchestrator and you.
 # ---------------------------------------------------------------------------
 project: __PROJECT__
 instance: ippang            # never 'ghiath' - this tags the note as engineering
@@ -16,14 +16,13 @@ created: __DATE__
 #
 # Setting this to `in-progress` from `backlog` is what FIRES provisioning.
 # Do not hand-edit it to `deployed`; the deploy step sets it after its own
-# smoke test passes, and a hand-set value makes the vault lie to Basecamp.
+# smoke test passes, and a hand-set value makes the vault lie about the build.
 status: backlog
 
 # Set by the deploy step. Empty until then.
 preview_url:
-basecamp_project_id:
 
-# Populated by the error handler after 3 failed webhook attempts.
+# Populated by the tick script after 3 failed spawn attempts.
 error_reason:
 tags: [ippang, project]
 ---

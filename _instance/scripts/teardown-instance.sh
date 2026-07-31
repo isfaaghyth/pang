@@ -53,8 +53,7 @@ echo
 echo "Instance removed. Still to do by hand, deliberately not automated:"
 echo "  - remove the *.work.ghiath.id Caddy blocks from ~/ghiath/caddy/Caddyfile,"
 echo "    then: sudo docker exec ghiath-caddy caddy reload --config /etc/caddy/Caddyfile"
-echo "  - remove couch.work / n8n.work / ntfy.work DNS records"
-echo "  - archive any remaining Basecamp projects"
+echo "  - remove couch.work / ntfy.work DNS records"
 echo "  - revoke the 'ippang-eng' keirouter virtual key"
 echo "  - delete the @BotFather bot"
 echo

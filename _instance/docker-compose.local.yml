@@ -55,30 +55,6 @@ services:
     volumes:
       - ./data/qdrant:/qdrant/storage
 
-  n8n:
-    image: docker.n8n.io/n8nio/n8n:latest
-    container_name: ippang-local-n8n
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:5679:5679"
-    environment:
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
-      N8N_PORT: "5679"
-      # Plain http on localhost for the trial - no TLS, no secure cookie.
-      N8N_HOST: localhost
-      N8N_PROTOCOL: http
-      WEBHOOK_URL: http://localhost:5679/
-      N8N_SECURE_COOKIE: "false"
-      N8N_RUNNERS_ENABLED: "true"
-      GENERIC_TIMEZONE: Asia/Jakarta
-    # host.docker.internal works natively on Docker Desktop; the extra_hosts
-    # line is harmless there and lets an n8n webhook reach a host-side agent.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - ./data/n8n:/home/node/.n8n
-      - ${ENG_VAULT}:/data/vault:ro
-
   ntfy:
     image: binwiederhier/ntfy:latest
     container_name: ippang-local-ntfy

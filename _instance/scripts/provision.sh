@@ -41,31 +41,30 @@ source "$ROOT/scripts/lib-profile.sh"
 # --- hard guards -----------------------------------------------------------
 case "$ROOT" in "$HOME/ghiath"*) echo "FATAL: refusing to run from inside ~/ghiath" >&2; exit 1 ;; esac
 "$ROOT/scripts/preflight.sh" >/dev/null 2>&1 || { echo "FATAL: preflight failed. Run it directly to see why." >&2; exit 1; }
-for V in COUCHDB_PASSWORD N8N_ENCRYPTION_KEY ENG_TELEGRAM_BOT_TOKEN KEIROUTER_VIRTUAL_KEY; do
+for V in COUCHDB_PASSWORD ENG_TELEGRAM_BOT_TOKEN KEIROUTER_VIRTUAL_KEY; do
 	[ -n "${!V:-}" ] || { echo "FATAL: $V is unset in .env" >&2; exit 1; }
 done
 
 # ---------------------------------------------------------------------------
-step "1/9  Directories"
+step "1/8  Directories"
 # ---------------------------------------------------------------------------
 for D in "$IPPANG_ROOT" "$IPPANG_ROOT/_shared" "$ENG_VAULT" "$ENG_VAULT/_common" "$ENG_VAULT/_templates" \
-         "$ROOT/data/couchdb" "$ROOT/data/qdrant" "$ROOT/data/n8n" "$ROOT/data/ntfy"; do
+         "$ROOT/data/couchdb" "$ROOT/data/qdrant" "$ROOT/data/ntfy"; do
 	if [ -d "$D" ]; then skip "$D"; else mkdir -p "$D"; did "created $D"; fi
 done
-# n8n runs as uid 1000 and CouchDB as 5984; both refuse to start on a root-owned
-# bind mount. Set ownership now rather than debugging a crash-loop later.
+# CouchDB runs as uid 5984 and refuses to start on a root-owned bind mount. Set
+# ownership now rather than debugging a crash-loop later.
 sudo chown -R 5984:5984 "$ROOT/data/couchdb"
-sudo chown -R 1000:1000 "$ROOT/data/n8n"
-did "data dir ownership set (couchdb 5984, n8n 1000)"
+did "data dir ownership set (couchdb 5984)"
 
 # ---------------------------------------------------------------------------
-step "2/9  Read-only upstream clone (docker build context only)"
+step "2/8  Read-only upstream clone (docker build context only)"
 # ---------------------------------------------------------------------------
 # git clone, never `cp -r ~/ghiath`. A raw copy of the live directory drags in
 # runtime state that is meaningless-to-harmful outside its own instance:
 # couchdb/ shard files and replication checkpoints, qdrant/ segments,
-# n8n/database.sqlite, keirouter/keirouter.db - plus the personal .env with
-# both Telegram tokens in it.
+# keirouter/keirouter.db - plus the personal .env with both Telegram tokens
+# in it.
 if [ -d "$IPPANG_ROOT/_upstream/.git" ]; then
 	skip "_upstream already cloned"
 else
@@ -76,7 +75,7 @@ rm -f "$IPPANG_ROOT/_upstream/.env" "$IPPANG_ROOT/_upstream/agents.conf" 2>/dev/
 did "stripped any config that came with the clone"
 
 # ---------------------------------------------------------------------------
-step "3/9  ntfy server config"
+step "3/8  ntfy server config"
 # ---------------------------------------------------------------------------
 if [ -f "$ROOT/ntfy/server.yml" ]; then
 	skip "ntfy/server.yml exists"
@@ -96,7 +95,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "4/9  Start the stack"
+step "4/8  Start the stack"
 # ---------------------------------------------------------------------------
 # The livesync-bridge image is reused from the personal stack's build. It
 # cannot be rebuilt on this VPS: jsr.io is behind Cloudflare, which blocks the
@@ -119,12 +118,12 @@ fi
 did "ippang stack up: private $DOCKER_NETWORK + attached $SHARED_INGRESS_NETWORK"
 
 # ---------------------------------------------------------------------------
-step "5/9  CouchDB init (this instance's server only)"
+step "5/8  CouchDB init (this instance's server only)"
 # ---------------------------------------------------------------------------
 "$ROOT/scripts/couch-init.sh"
 
 # ---------------------------------------------------------------------------
-step "6/9  Qdrant collection"
+step "6/8  Qdrant collection"
 # ---------------------------------------------------------------------------
 if curl -sf "$QDRANT_URL/collections/$ENG_COLLECTION" >/dev/null 2>&1; then
 	skip "collection '$ENG_COLLECTION' exists"
@@ -136,7 +135,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "7/9  LiveSync bridge config"
+step "7/8  LiveSync bridge config"
 # ---------------------------------------------------------------------------
 # Generated, never committed - it holds the CouchDB password. One group, two
 # peers, pointed at THIS instance's couchdb service name on the ippang network.
@@ -172,7 +171,7 @@ chmod 600 "$ROOT/livesync-bridge/config.json"
 did "bridge config written (mode 600) and bridge restarted"
 
 # ---------------------------------------------------------------------------
-step "8/9  hermes 'engineer' profile"
+step "8/8  hermes 'engineer' profile"
 # ---------------------------------------------------------------------------
 if [ -d "$HOME/.hermes/profiles/$ENGINEER_NAME" ]; then
 	skip "profile '$ENGINEER_NAME' exists - reconfiguring in place"
@@ -218,23 +217,6 @@ fi
 PORT="$ENGINEER_PORT" hermes --profile "$ENGINEER_NAME" gateway install \
 	--force --start-now --start-on-login
 did "gateway installed: hermes-gateway-${ENGINEER_NAME}.service"
-
-# ---------------------------------------------------------------------------
-step "9/9  n8n workflows (this instance's own n8n)"
-# ---------------------------------------------------------------------------
-if [ -z "${N8N_API_KEY:-}" ]; then
-	cat <<-EOF
-	    skip  N8N_API_KEY unset.
-
-	          The ippang n8n is now running at $N8N_BASE_URL (public:
-	          https://$N8N_PUBLIC_HOST). Open it and CREATE THE OWNER ACCOUNT
-	          IMMEDIATELY - until it exists, anyone who reaches the URL can
-	          claim the instance. Then Settings -> API -> Create API Key, put it
-	          in .env, and re-run:  ./scripts/n8n-import.sh
-	EOF
-else
-	"$ROOT/scripts/n8n-import.sh"
-fi
 
 echo
 echo "Provisioning complete. Next: ./scripts/validate.sh"

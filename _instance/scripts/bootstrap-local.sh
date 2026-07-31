@@ -46,7 +46,6 @@ if [ ! -f "$ROOT/.env" ]; then
 	# then append KEIROUTER_MASTER_KEY, which .env.example does not carry. Filling
 	# rather than appending avoids duplicate keys that break naive `grep KEY=`.
 	perl -i -pe "s|^COUCHDB_PASSWORD=\$|COUCHDB_PASSWORD=$(openssl rand -hex 16)|" "$ROOT/.env"
-	perl -i -pe "s|^N8N_ENCRYPTION_KEY=\$|N8N_ENCRYPTION_KEY=$(openssl rand -hex 24)|" "$ROOT/.env"
 	grep -q "^KEIROUTER_MASTER_KEY=" "$ROOT/.env" || echo "KEIROUTER_MASTER_KEY=$(openssl rand -base64 32)" >> "$ROOT/.env"
 	did "wrote .env with fresh local secrets"
 else
@@ -93,7 +92,7 @@ fi
 # --- 3. directories --------------------------------------------------------
 step "3/8  Directories + vault templates"
 for D in "$ENG_VAULT" "$ENG_VAULT/_common" "$ROOT/data/couchdb" "$ROOT/data/qdrant" \
-         "$ROOT/data/n8n" "$ROOT/data/ntfy" "$ROOT/data/keirouter"; do
+         "$ROOT/data/ntfy" "$ROOT/data/keirouter"; do
 	mkdir -p "$D"
 done
 # Templates ship in the repo overlay; make sure they are in the vault.
@@ -174,19 +173,17 @@ else
 	skip "no ENG_TELEGRAM_BOT_TOKEN - engineer runs headless (drive it with hermes -p engineer -z)"
 fi
 
-# --- 8. android toolchain check --------------------------------------------
+# --- 8. android toolchain --------------------------------------------------
 step "8/8  Android toolchain"
+# One code path for Mac and VPS: install-android-sdk.sh drives the official
+# Android CLI, which finds an existing Android Studio SDK rather than
+# duplicating it. Guessing the path here (the old behaviour) produced an env
+# file that disagreed with what the CLI actually uses.
 if [ -f "$IPPANG_ROOT/_shared/android-env.sh" ]; then
 	did "android toolchain present"
-elif command -v sdkmanager >/dev/null 2>&1 || [ -d "$HOME/Library/Android/sdk" ]; then
-	# Most Macs with Android Studio already have the SDK; point the env file at it.
-	SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-	mkdir -p "$IPPANG_ROOT/_shared"
-	printf 'export ANDROID_HOME="%s"\nexport ANDROID_SDK_ROOT="%s"\nexport PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"\n' \
-		"$SDK" "$SDK" > "$IPPANG_ROOT/_shared/android-env.sh"
-	did "reused existing Android SDK at $SDK -> _shared/android-env.sh"
 else
-	skip "no Android SDK found - install Android Studio, or run ./scripts/install-android-sdk.sh"
+	"$ROOT/scripts/install-android-sdk.sh" \
+		|| skip "android toolchain not installed - run ./scripts/install-android-sdk.sh by hand to see why"
 fi
 
 cat <<EOF

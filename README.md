@@ -1,4 +1,4 @@
-# ippang — an autonomous engineering workspace
+# ippang
 
 **ippang** is a self-hosted, agentic software-engineering system. You describe a
 project in a note; an AI agent picks it up, confirms the platform with you,
@@ -20,7 +20,7 @@ The design philosophy:
 
 > **Status:** the local trial and the full agent loop work today; the Android
 > hello-world below is verified (it builds a real APK). Cloud infra provisioning
-> (Supabase/Railway/Cloudflare/Basecamp) is scaffolded but stubbed — see
+> (Supabase/Railway/Cloudflare) is scaffolded but stubbed — see
 > [What works today](#what-works-today). This is a personal project shared for
 > people who want to build something similar; expect to get your hands dirty.
 
@@ -48,12 +48,12 @@ the agent with a one-shot `hermes -p engineer -z "<brief>"`.
 
 ## Requirements
 
-| For a local trial (Mac/Linux) | For a server deploy |
-|---|---|
-| Docker (Desktop) | A VPS with Docker |
-| [hermes-agent](https://hermes-agent.nousresearch.com) on your PATH | hermes on the host |
-| An Anthropic **or** OpenRouter key (or a KeiRouter instance) | KeiRouter + a domain |
-| JDK 17 + Android SDK (for Android builds; Android Studio provides both) | — |
+| For a local trial (Mac/Linux)                                           | For a server deploy  |
+| ----------------------------------------------------------------------- | -------------------- |
+| Docker (Desktop)                                                        | A VPS with Docker    |
+| [hermes-agent](https://hermes-agent.nousresearch.com) on your PATH      | hermes on the host   |
+| An Anthropic **or** OpenRouter key (or a KeiRouter instance)            | KeiRouter + a domain |
+| JDK 17 + Android SDK (for Android builds; Android Studio provides both) | —                    |
 
 ---
 
@@ -67,7 +67,7 @@ server.
 git clone <this-repo> ~/ippang
 cd ~/ippang/_instance
 
-# 1. Bring up the local stack (CouchDB, Qdrant, n8n, ntfy, KeiRouter,
+# 1. Bring up the local stack (CouchDB, Qdrant, ntfy, KeiRouter,
 #    LiveSync bridge, indexer) and configure the engineer agent.
 ./scripts/bootstrap-local.sh
 ```
@@ -194,18 +194,17 @@ RUNBOOK.md               # step-by-step server deploy
 
 ## What works today
 
-| Capability | Status |
-|---|---|
-| Local full stack (`bootstrap-local.sh`) | ✅ working |
-| Agent loop: note → tick → spawn → reason | ✅ working |
-| Per-project agent isolation (filesystem-scoped) | ✅ working |
-| Platform confirmation + mobile-cost checkpoint | ✅ working |
-| Android hello-world scaffold → **buildable APK** | ✅ verified |
-| Vault ↔ CouchDB ↔ device sync | ✅ working |
-| Infra provisioning (Supabase/Railway/OpenPanel/SigNoz) | 🚧 stub |
-| Cloudflare preview deploy | 🚧 written, needs a token |
-| Basecamp task-board sync | 🚧 stub |
-| Server deployment | 📄 documented in `RUNBOOK.md`, not yet run |
+| Capability                                             | Status                                     |
+| ------------------------------------------------------ | ------------------------------------------ |
+| Local full stack (`bootstrap-local.sh`)                | ✅ working                                 |
+| Agent loop: note → tick → spawn → reason               | ✅ working                                 |
+| Per-project agent isolation (filesystem-scoped)        | ✅ working                                 |
+| Platform confirmation + mobile-cost checkpoint         | ✅ working                                 |
+| Android hello-world scaffold → **buildable APK**       | ✅ verified                                |
+| Vault ↔ CouchDB ↔ device sync                          | ✅ working                                 |
+| Infra provisioning (Supabase/Railway/OpenPanel/SigNoz) | 🚧 stub                                    |
+| Cloudflare preview deploy                              | 🚧 written, needs a token                  |
+| Server deployment                                      | 📄 documented in `RUNBOOK.md`, not yet run |
 
 Stubs exit non-zero on purpose, so a run stops visibly instead of pretending a
 project was fully provisioned. Contributions welcome.
@@ -239,7 +238,9 @@ personal data. See `RUNBOOK.md` for how the two coexist on one box.
 Built on [hermes-agent](https://hermes-agent.nousresearch.com),
 [KeiRouter](https://github.com/mydisha/keirouter),
 [Obsidian Self-hosted LiveSync](https://github.com/vrtmrz/obsidian-livesync),
-CouchDB, Qdrant, and n8n. Android output uses AGP, Kotlin and Jetpack Compose.
+CouchDB and Qdrant. Android output uses the official
+[Android CLI](https://developer.android.com/tools/agents/android-cli), AGP,
+Kotlin and Jetpack Compose.
 
 MIT licensed. This is a personal system shared as-is — no support guarantees,
 but issues and forks are welcome.

@@ -35,7 +35,6 @@ bind-mounted and untouched. Do the steps in order.
 +# Resolve on ghiath_default via the unique work-* aliases the work stack joins
 +# with (see ~/ippang/_instance/docker-compose.yml).
 +couch.work.ghiath.id      { reverse_proxy work-couchdb:5984 }
-+n8n.work.ghiath.id        { reverse_proxy work-n8n:5679 }
 +ntfy.work.ghiath.id       { reverse_proxy work-ntfy:80 }
 
  # keirouter is the shared resource - one unqualified name, unchanged.
@@ -78,7 +77,6 @@ couch.personal.ghiath.id  A  43.159.42.70
 n8n.personal.ghiath.id    A  43.159.42.70
 ntfy.personal.ghiath.id   A  43.159.42.70
 couch.work.ghiath.id      A  43.159.42.70
-n8n.work.ghiath.id        A  43.159.42.70
 ntfy.work.ghiath.id       A  43.159.42.70
 # delete after cutover: couch.ghiath.id, n8n.ghiath.id, ntfy.ghiath.id
 ```

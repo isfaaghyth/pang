@@ -10,7 +10,6 @@
 #   hermes profile eng-<name>       scoped to those two paths only
 #   Supabase or Railway project     (backend)
 #   OpenPanel project + SigNoz svc  (analytics/APM)
-#   Basecamp project + 6 to-do lists
 #   Cloudflare route <name>.projects.ghiath.id
 #
 # Every one of those has a matching teardown in teardown-project.sh.
@@ -34,7 +33,7 @@ NAME="${1:?usage: new-project.sh <projectname> <web|mobile|android|kmp|backend>}
 PLATFORM="${2:?usage: new-project.sh <projectname> <web|mobile|android|kmp|backend>}"
 
 # --- name validation -------------------------------------------------------
-# The name is used as a DNS label, a directory, a Basecamp project name and a
+# The name is used as a DNS label, a directory and a
 # hermes profile suffix at once. Anything that is not a lowercase DNS label
 # will break at least one of them, usually silently.
 case "$NAME" in
@@ -75,11 +74,11 @@ alloc_port() {
 	echo "FATAL: no free port in $PROJECT_PORT_MIN-$PROJECT_PORT_MAX" >&2; exit 1
 }
 
-step "1/7  Directories"
+step "1/6  Directories"
 if [ -d "$PROJ_DIR" ];  then skip "$PROJ_DIR exists";  else mkdir -p "$PROJ_DIR";  did "created $PROJ_DIR"; fi
 if [ -d "$VAULT_DIR" ]; then skip "$VAULT_DIR exists"; else mkdir -p "$VAULT_DIR"; did "created $VAULT_DIR"; fi
 
-step "2/7  Project secrets file"
+step "2/6  Project secrets file"
 # Secrets live HERE, on disk, mode 600 - never in a vault note. Vault notes
 # replicate to CouchDB and from there to every subscribed device; a token in a
 # note is a token on your phone's filesystem and in CouchDB's revision history,
@@ -94,7 +93,7 @@ fi
 printf '.env\n.env.*\n!.env.example\nnode_modules/\ndist/\n.DS_Store\n' > "$PROJ_DIR/.gitignore"
 did ".gitignore written"
 
-step "3/7  Vault subtree"
+step "3/6  Vault subtree"
 PORT="$(alloc_port)"
 if [ -f "$VAULT_DIR/00-context.md" ]; then
 	skip "00-context.md exists - leaving status field alone"
@@ -110,7 +109,7 @@ for F in 10-architecture 20-task-log 30-api 40-reports; do
 	else sed "s/__PROJECT__/$NAME/g" "$ENG_VAULT/_templates/$F.md" > "$VAULT_DIR/$F.md"; did "$F.md"; fi
 done
 
-step "4/7  hermes profile $PROFILE"
+step "4/6  hermes profile $PROFILE"
 if [ -d "$HOME/.hermes/profiles/$PROFILE" ]; then
 	skip "profile $PROFILE exists - reconfiguring in place"
 else
@@ -181,13 +180,10 @@ if is_native_mobile "$PLATFORM"; then
 	fi
 fi
 
-step "5/7  Infrastructure"
+step "5/6  Infrastructure"
 "$ROOT/scripts/provision-infra.sh" "$NAME" "$PLATFORM"
 
-step "6/7  Basecamp project"
-"$ROOT/scripts/basecamp-sync.sh" ensure-project "$NAME" "$PLATFORM"
-
-step "7/7  Preview route"
+step "6/6  Preview route"
 # Only web gets a Cloudflare preview subdomain. Native mobile has no web URL to
 # serve, and backend-only is not user-facing.
 if [ "$PLATFORM" = "web" ]; then

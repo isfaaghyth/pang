@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
 #
-# install-android-sdk.sh - install the Android command-line toolchain ONCE into
-# a shared location every engineering project reuses. Idempotent: re-running
-# only fills in what is missing.
+# install-android-sdk.sh - install the Android toolchain ONCE into a shared
+# location every engineering project reuses. Idempotent: re-running only fills
+# in what is missing.
 #
 #   ./scripts/install-android-sdk.sh
 #
-# WHERE: ~/ippang/_shared/android-sdk. Shared, not per-project - the SDK is ~4GB
-# and identical for every app, so duplicating it per project would waste disk
-# and download time. It lives under _shared/ precisely because agents.conf
-# reserves that directory for tooling referenced by every project.
+# HOW: via Google's official Android CLI (`android`), not hand-driven
+# sdkmanager. The CLI owns SDK package installation, licence acceptance and
+# path discovery, which is three fewer things for this script to get wrong. It
+# does NOT build - `./gradlew` is still the build tool - but it is the supported
+# entry point for everything around the build.
+#
+#   https://developer.android.com/tools/agents/android-cli
+#
+# WHERE: whatever `android info` reports as the SDK root. On the VPS that is a
+# fresh install; on a Mac with Android Studio it is the existing
+# ~/Library/Android/sdk, which is correct - the SDK is ~4GB and identical for
+# every app, so a second copy would only waste disk.
 #
 # WHAT it is NOT: no emulator, no system images. This is a headless VPS with no
-# GPU; an emulator would be unusable and huge. Builds, unit tests, lint, APK/AAB
-# assembly and `adb` (to a networked device) are what work here. Instrumented
-# tests that need a device run against a physical phone over `adb connect`, or
-# on a real CI runner - not on this box.
+# GPU; an emulator would be unusable and huge. Builds, unit tests, Compose
+# preview screenshot tests (which render on the JVM, no device), lint and
+# APK/AAB assembly are what work here. Instrumented tests that need a device run
+# against a physical phone over `adb connect`, or on a real CI runner.
 #
-# It touches NOTHING of the personal instance: everything lands under
-# ~/ippang/_shared and (for the JDK) via apt, which is system-wide but additive.
+# It touches NOTHING of the personal instance.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,15 +33,15 @@ ROOT="$(pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/agents.conf" 2>/dev/null || source "$ROOT/agents.conf.example"
 
-SDK_ROOT="${ANDROID_SDK_ROOT:-$IPPANG_ROOT/_shared/android-sdk}"
-# cmdline-tools build. Google ships no "latest" symlink; this is a pinned build
-# and can be bumped when a newer one is published. Override with CLI_TOOLS_VER.
-CLI_TOOLS_VER="${CLI_TOOLS_VER:-11076708}"
-# Target API + build tools. compileSdk 35 = Android 15. Override per your app.
-ANDROID_PLATFORM="${ANDROID_PLATFORM:-android-35}"
-BUILD_TOOLS="${BUILD_TOOLS:-35.0.0}"
-# AGP 8.x requires JDK 17. 17 is the safe, universally-supported default.
+# Target API + build tools. Override per your app.
+ANDROID_PLATFORM="${ANDROID_PLATFORM:-android-36}"
+BUILD_TOOLS="${BUILD_TOOLS:-36.0.0}"
+# AGP 9 requires JDK 17+. 17 is the safe, universally-supported floor.
 JDK_VERSION="${JDK_VERSION:-17}"
+
+# Android CLI phones home with command/flag usage by default. This is an
+# unattended agent box, so opt out on every invocation.
+ANDROID="android --no-metrics"
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$1"; }
 did()  { printf '    \033[32mdone\033[0m  %s\n' "$1"; }
@@ -45,77 +52,103 @@ step "1/5  JDK $JDK_VERSION"
 # ---------------------------------------------------------------------------
 if command -v javac >/dev/null 2>&1 && javac -version 2>&1 | grep -qE "\b(${JDK_VERSION}|1[7-9]|2[0-9])\b"; then
 	skip "JDK present: $(javac -version 2>&1)"
-	JAVA_HOME_DETECTED="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
 else
-	echo "    installing openjdk-${JDK_VERSION}-jdk-headless via apt (needs sudo)"
-	sudo apt-get update -qq
-	sudo apt-get install -y -qq "openjdk-${JDK_VERSION}-jdk-headless" unzip
-	JAVA_HOME_DETECTED="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+	case "$(uname -s)" in
+		Linux)
+			echo "    installing openjdk-${JDK_VERSION}-jdk-headless via apt (needs sudo)"
+			sudo apt-get update -qq
+			sudo apt-get install -y -qq "openjdk-${JDK_VERSION}-jdk-headless" unzip
+			;;
+		Darwin)
+			command -v brew >/dev/null 2>&1 || { echo "FATAL: install Homebrew, or a JDK $JDK_VERSION, first" >&2; exit 1; }
+			brew install --cask temurin@${JDK_VERSION}
+			;;
+		*) echo "FATAL: unsupported platform $(uname -s)" >&2; exit 1 ;;
+	esac
 	did "JDK installed: $(javac -version 2>&1)"
 fi
+# Resolve JAVA_HOME without readlink -f (absent on macOS).
+if [ -n "${JAVA_HOME:-}" ]; then
+	:
+elif command -v /usr/libexec/java_home >/dev/null 2>&1; then
+	JAVA_HOME="$(/usr/libexec/java_home)"
+else
+	JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+fi
+export JAVA_HOME
 
 # ---------------------------------------------------------------------------
-step "2/5  cmdline-tools"
+step "2/5  Android CLI"
 # ---------------------------------------------------------------------------
-# The canonical layout the sdkmanager expects is
-#   $SDK_ROOT/cmdline-tools/latest/bin/sdkmanager
-SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-if [ -x "$SDKM" ]; then
-	skip "cmdline-tools already at $SDK_ROOT/cmdline-tools/latest"
+# The cask/package is published by Google (github.com/android/homebrew-tap,
+# dl.google.com for apt). Homebrew requires the tap to be trusted explicitly.
+if command -v android >/dev/null 2>&1; then
+	skip "android CLI present: $($ANDROID --version 2>/dev/null | tail -1)"
+	$ANDROID update >/dev/null 2>&1 || true
 else
-	mkdir -p "$SDK_ROOT/cmdline-tools"
-	TMP="$(mktemp -d)"
-	URL="https://dl.google.com/android/repository/commandlinetools-linux-${CLI_TOOLS_VER}_latest.zip"
-	echo "    downloading $URL"
-	curl -fsSL "$URL" -o "$TMP/clt.zip"
-	unzip -q "$TMP/clt.zip" -d "$TMP"
-	# The zip extracts to cmdline-tools/ ; move it under the required 'latest/'.
-	rm -rf "$SDK_ROOT/cmdline-tools/latest"
-	mv "$TMP/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-	rm -rf "$TMP"
-	did "cmdline-tools installed"
+	case "$(uname -s)" in
+		Darwin)
+			brew tap android/tap
+			brew trust --cask android/tap/android-cli
+			brew install --cask android/tap/android-cli
+			;;
+		Linux)
+			curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+				| sudo tee /etc/apt/keyrings/google.asc >/dev/null
+			sudo sh -c 'echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google.asc] http://dl.google.com/android/cli/latest/debian/ stable main" > /etc/apt/sources.list.d/android-cli.list'
+			sudo apt-get update -qq
+			sudo apt-get install -y -qq android-cli
+			;;
+	esac
+	did "android CLI installed: $($ANDROID --version 2>/dev/null | tail -1)"
 fi
 
-export ANDROID_SDK_ROOT="$SDK_ROOT" ANDROID_HOME="$SDK_ROOT"
-export JAVA_HOME="${JAVA_HOME:-$JAVA_HOME_DETECTED}"
-export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+# Sets up the agent environment (config dirs, default skills). Idempotent.
+$ANDROID init >/dev/null 2>&1 || true
+did "android init"
 
 # ---------------------------------------------------------------------------
-step "3/5  Accept licenses"
+step "3/5  SDK packages"
 # ---------------------------------------------------------------------------
-# Idempotent: writing the license hashes again is harmless. yes-piped so it is
-# non-interactive.
-yes 2>/dev/null | "$SDKM" --licenses --sdk_root="$SDK_ROOT" >/dev/null 2>&1 || true
-did "licenses accepted"
-
-# ---------------------------------------------------------------------------
-step "4/5  Platform, build-tools, platform-tools"
-# ---------------------------------------------------------------------------
-# sdkmanager is idempotent - a package already installed is a no-op.
-"$SDKM" --sdk_root="$SDK_ROOT" \
+# `android sdk install` accepts licences and is a no-op for anything already
+# present, so this is safe to re-run.
+$ANDROID sdk install \
 	"platform-tools" \
-	"platforms;$ANDROID_PLATFORM" \
-	"build-tools;$BUILD_TOOLS" >/dev/null
-did "installed platform-tools, platforms;$ANDROID_PLATFORM, build-tools;$BUILD_TOOLS"
+	"platforms/$ANDROID_PLATFORM" \
+	"build-tools/$BUILD_TOOLS"
+did "installed platform-tools, platforms/$ANDROID_PLATFORM, build-tools/$BUILD_TOOLS"
+
+# ---------------------------------------------------------------------------
+step "4/5  Locate the SDK"
+# ---------------------------------------------------------------------------
+# Ask the CLI rather than guessing: on a Mac with Android Studio this is
+# ~/Library/Android/sdk, on the VPS it is the CLI's own root.
+SDK_ROOT="$($ANDROID info 2>/dev/null | awk -F': *' '/^sdk:/ {print $2; exit}')"
+[ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT" ] || {
+	echo "FATAL: 'android info' did not report a usable sdk path (got: '$SDK_ROOT')" >&2
+	exit 1
+}
+did "sdk root: $SDK_ROOT"
 
 # ---------------------------------------------------------------------------
 step "5/5  Shared env file"
 # ---------------------------------------------------------------------------
 # One file the skill (and any agent shell) sources to get the toolchain on PATH.
 # Written under _shared so every project references the same one.
+mkdir -p "$IPPANG_ROOT/_shared"
 ENV_FILE="$IPPANG_ROOT/_shared/android-env.sh"
 cat > "$ENV_FILE" <<EOF
 # Generated by install-android-sdk.sh - source this before any Android CLI work.
 export ANDROID_SDK_ROOT="$SDK_ROOT"
 export ANDROID_HOME="$SDK_ROOT"
 export JAVA_HOME="$JAVA_HOME"
-export PATH="\$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:\$ANDROID_SDK_ROOT/platform-tools:\$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS:\$JAVA_HOME/bin:\$PATH"
+export PATH="\$ANDROID_SDK_ROOT/platform-tools:\$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS:\$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:\$JAVA_HOME/bin:\$PATH"
 EOF
 did "wrote $ENV_FILE"
 
 echo
-echo "Android CLI ready. Verify:"
-echo "  source $ENV_FILE && adb --version && sdkmanager --list_installed"
+echo "Android toolchain ready. Verify:"
+echo "  source $ENV_FILE && adb --version && android --no-metrics info"
 echo
-echo "Projects get sdk.dir automatically: new-project.sh writes local.properties"
+echo "Projects get sdk.dir automatically: scaffold.sh writes local.properties"
 echo "for android/kmp platforms, so ./gradlew works without any env at all."
