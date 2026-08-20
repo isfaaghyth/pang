@@ -138,7 +138,7 @@ services:
         WORKDIR /app
         RUN pip install --no-cache-dir hermes-agent
         EXPOSE 9119
-        CMD ["hermes", "dashboard", "--port", "9119", "--host", "0.0.0.0", "--skip-build", "--no-open"]
+        CMD ["hermes", "dashboard", "--port", "9119", "--host", "127.0.0.1", "--skip-build", "--no-open"]
     image: ippang-hermes-dashboard
     container_name: ippang-hermes-dashboard
     restart: unless-stopped
