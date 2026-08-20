@@ -147,6 +147,9 @@ services:
     volumes:
       - ${HOME}/.hermes:/root/.hermes
       - ${ENG_VAULT:-../vault-project}:/vault:ro
+    networks:
+      default: {}
+      ghiath_shared: {}
 
 networks:
   default:
