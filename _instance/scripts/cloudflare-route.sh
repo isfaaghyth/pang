@@ -29,7 +29,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 # shellcheck disable=SC1091
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 set -a; # shellcheck disable=SC1091
 source "$ROOT/.env"; set +a
 

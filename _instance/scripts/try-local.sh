@@ -12,7 +12,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 set -a; source "$ROOT/.env"; set +a
 
 NAME="${1:-trydemo}"

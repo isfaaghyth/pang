@@ -26,14 +26,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 # shellcheck disable=SC1091
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 
 NAME="${1:?usage: scaffold.sh <project> <android|kmp|astro|react> [--i-confirm-mobile-cost]}"
 STACK="${2:?usage: scaffold.sh <project> <android|kmp|astro|react> [--i-confirm-mobile-cost]}"
 CONFIRM="${3:-}"
 
-PROJ_DIR="$IPPANG_ROOT/$NAME"
-[ -d "$PROJ_DIR" ] || { echo "FATAL: no project dir $PROJ_DIR. Run new-project.sh first." >&2; exit 1; }
+PROJ_DIR="${PROJECTS_DIR:-$IPPANG_ROOT/projects}/$NAME"
+[ -d "$PROJ_DIR" ] || [ -d "$IPPANG_ROOT/$NAME" ] || { echo "FATAL: no project dir $PROJ_DIR. Run new-project.sh first." >&2; exit 1; }
+if [ ! -d "$PROJ_DIR" ] && [ -d "$IPPANG_ROOT/$NAME" ]; then
+	PROJ_DIR="$IPPANG_ROOT/$NAME"
+fi
 
 did()  { printf '    \033[32mdone\033[0m  %s\n' "$1"; }
 step() { printf '\n\033[1m==> %s\033[0m\n' "$1"; }
@@ -678,6 +683,14 @@ case "$STACK" in
 	astro|react|web) scaffold_web ;;
 	*) echo "FATAL: stack must be android|kmp|astro|react" >&2; exit 1 ;;
 esac
+
+# ── Initialize git repo ──────────────────────────────────────────────────
+if [[ ! -d "$PROJ_DIR/.git" ]]; then
+	( cd "$PROJ_DIR" && git init -q && git add -A && git commit -q -m "chore: scaffold $NAME ($STACK)" )
+	did "git repo initialized with scaffold commit"
+else
+	skip "git repo already initialized"
+fi
 
 # Advance the vault note so the loop/reporting reflects reality.
 NOTE="$ENG_VAULT/$NAME/00-context.md"

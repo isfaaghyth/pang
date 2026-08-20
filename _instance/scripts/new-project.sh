@@ -23,7 +23,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 # shellcheck disable=SC1091
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 set -a; # shellcheck disable=SC1091
 source "$ROOT/.env"; set +a
 # shellcheck source=lib-profile.sh
@@ -45,15 +47,15 @@ fi
 # android/kmp are native-mobile platforms - they scaffold Android/Kotlin and
 # therefore still pass through the cost checkpoint below, exactly like 'mobile'.
 case "$PLATFORM" in
-	web|mobile|android|kmp|backend) ;;
-	*) echo "FATAL: platform must be web|mobile|android|kmp|backend" >&2; exit 1 ;;
+	web|mobile|android|kmp|backend|multi|fullstack) ;;
+	*) echo "FATAL: platform must be web|mobile|android|kmp|backend|multi|fullstack" >&2; exit 1 ;;
 esac
 
 # Is this a native-mobile platform (governed by the cost checkpoint)?
 is_native_mobile() { case "$1" in mobile|android|kmp) return 0 ;; *) return 1 ;; esac; }
 
 PROFILE="${PROJECT_PROFILE_PREFIX}${NAME}"
-PROJ_DIR="$IPPANG_ROOT/$NAME"
+PROJ_DIR="${PROJECTS_DIR:-$IPPANG_ROOT/projects}/$NAME"
 VAULT_DIR="$ENG_VAULT/$NAME"
 
 skip() { printf '    \033[33mskip\033[0m  %s\n' "$1"; }
@@ -75,7 +77,17 @@ alloc_port() {
 }
 
 step "1/6  Directories"
-if [ -d "$PROJ_DIR" ];  then skip "$PROJ_DIR exists";  else mkdir -p "$PROJ_DIR";  did "created $PROJ_DIR"; fi
+if [ -d "$PROJ_DIR" ]; then
+	skip "$PROJ_DIR exists"
+else
+	mkdir -p "$PROJ_DIR"
+	did "created $PROJ_DIR"
+fi
+
+if [ "$PLATFORM" = "multi" ] || [ "$PLATFORM" = "fullstack" ]; then
+	mkdir -p "$PROJ_DIR/app" "$PROJ_DIR/backend" "$PROJ_DIR/fe/user" "$PROJ_DIR/fe/admin"
+	did "created multi-service scale directories: app/, backend/, fe/user/, fe/admin/"
+fi
 if [ -d "$VAULT_DIR" ]; then skip "$VAULT_DIR exists"; else mkdir -p "$VAULT_DIR"; did "created $VAULT_DIR"; fi
 
 step "2/6  Project secrets file"
@@ -142,10 +154,23 @@ hermes -p "$PROFILE" config set workspace.allow "[$VAULT_DIR]"
 hermes -p "$PROFILE" config set workspace.deny  "[$HOME/ghiath,$IPPANG_ROOT/_instance,$ENG_VAULT]"
 did "workspace: rw $PROJ_DIR + $VAULT_DIR; all else denied"
 
-# Skills + soul. The android-dev skill and the per-project role give this build
-# agent the Android/KMP toolchain knowledge and its boundaries. __PROJECT__ in
+# Skills + soul. The platform-specific skill and the per-project role give this build
+# agent the toolchain knowledge and its boundaries. __PROJECT__ in
 # the role text is substituted with the project name.
-seed_skills "$PROFILE"
+# Lifecycle skills (always loaded)
+seed_skill "$PROFILE" scaffold
+seed_skill "$PROFILE" build-report
+seed_skill "$PROFILE" teardown
+
+# Platform-specific skills
+case "$PLATFORM" in
+	android|kmp|mobile) seed_skill "$PROFILE" android-dev ;;
+	web|astro|react)    seed_skill "$PROFILE" web-dev ;;
+	backend)            seed_skill "$PROFILE" backend-dev ;;
+esac
+
+# On-demand remote skill repositories declared in agents.yaml (e.g. chrisbanes/skills)
+"$ROOT/scripts/fetch-skill-repo.sh" "$PROFILE" "$PLATFORM"
 write_soul "$PROFILE" "$ROOT/souls/project.md" "$NAME"
 
 # No gateway is installed for project profiles. They are spawned by the

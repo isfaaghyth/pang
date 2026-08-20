@@ -6,24 +6,46 @@
 # ---------------------------------------------------------------------------
 project: __PROJECT__
 instance: ippang            # never 'ghiath' - this tags the note as engineering
-platform: __PLATFORM__      # web | mobile | backend
+platform: __PLATFORM__      # web | mobile | android | kmp | backend
 port: __PORT__              # nominal hermes port reserved for this project
 created: __DATE__
 
 # Lifecycle. Valid transitions, in order:
-#   backlog -> in-progress -> infra-provisioning -> prototype-review
-#           -> deployed | blocked | error | awaiting-confirmation
+#   backlog → planning → awaiting-approval → in-progress → in-review
+#          → qa → awaiting-merge → done
+#          → blocked (from any failure or retry exhaustion)
 #
-# Setting this to `in-progress` from `backlog` is what FIRES provisioning.
-# Do not hand-edit it to `deployed`; the deploy step sets it after its own
-# smoke test passes, and a hand-set value makes the vault lie about the build.
+# Legacy states (backward-compatible):
+#   infra-provisioning, prototype-review, deployed, error, awaiting-confirmation
+#
+# Setting this to `in-progress` from `backlog` (or `awaiting-approval`) is
+# what FIRES the builder agent. Human gates (awaiting-approval, awaiting-merge)
+# can only be advanced by editing this note manually.
 status: backlog
 
-# Set by the deploy step. Empty until then.
-preview_url:
+# --- Retry & dispatch control ---
+granularity: app            # app | feature (default: app)
+attempts: 0                 # incremented by orchestrator tick on each dispatch
+max_attempts: 3             # retry cap prior to escalation to blocked
 
-# Populated by the tick script after 3 failed spawn attempts.
-error_reason:
+# --- Git & PR pipeline ---
+branch:                     # populated upon transition to in-progress
+pr_url:                     # populated upon transition to in-review
+
+# --- Quality gates ---
+gates_security: pending     # pending | pass | fail
+gates_infra: pending        # pending | pass | fail
+qa_result:                  # pass | fail | (empty)
+
+# --- Failure tracking ---
+blocked_reason:             # populated upon failure/escalation
+error_reason:               # legacy: populated by tick after spawn failures
+
+# --- Cost governance ---
+token_budget_usd: 25        # soft spending limit per project
+
+# --- Deploy & preview ---
+preview_url:                # set by the deploy step
 tags: [ippang, project]
 ---
 
@@ -34,6 +56,14 @@ tags: [ippang, project]
 <!-- One paragraph. What is this, and who is it for? The orchestrator reads
      this verbatim as the brief, so vagueness here becomes vagueness in the
      scaffolding. -->
+
+## Acceptance Criteria
+
+<!-- Checklist the QA agent uses to verify completeness. Be specific:
+     each criterion should be testable. -->
+- [ ] Core feature is functional
+- [ ] App compiles and runs without errors
+- [ ] UI follows platform conventions (Material3 for Android, etc.)
 
 ## Constraints
 
@@ -63,3 +93,4 @@ Reference them by name instead:
 - Task log: [[__PROJECT__/20-task-log]]
 - API: [[__PROJECT__/30-api]]
 - Reports: [[__PROJECT__/40-reports]]
+- Decisions: [[__PROJECT__/decisions]]

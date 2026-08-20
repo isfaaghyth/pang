@@ -1,0 +1,122 @@
+# ippang - agent + resource configuration for the ENGINEERING instance.
+# Parsed (not sourced). Secrets live in .env, never here.
+#
+# ---------------------------------------------------------------------------
+# ISOLATION MODEL: fully separate stack. keirouter is the ONLY shared resource.
+# ---------------------------------------------------------------------------
+
+instance: ippang
+
+isolation:
+  deny_paths:
+    - "$HOME/ghiath"
+  shared_resources:
+    - keirouter
+
+# ---------------------------------------------------------------------------
+# The orchestrator. One long-lived profile: intake, platform confirmation,
+# provisioning. It does not write project code - it spawns a project profile.
+# ---------------------------------------------------------------------------
+orchestrator:
+  name: engineer
+  model: openrouter/z-ai/glm-5.2
+  subagent_model: openrouter/deepseek/deepseek-v4-flash-0731
+  port: "8646"
+  confirm_gate: true
+
+# ---------------------------------------------------------------------------
+# Personal / Home Assistant Configuration (Single consolidated assistant)
+# Direct chat: Isfa vs Wife tailored profiles
+# Group chat: Shared family context
+# ---------------------------------------------------------------------------
+assistant:
+  name: assistant
+  model: openrouter/deepseek/deepseek-v4-flash
+  profiles:
+    me: assistant-me
+    wife: assistant-wife
+    group: assistant-family
+
+# ---------------------------------------------------------------------------
+# Per-project profiles: "<prefix><projectname>", e.g. eng-kajian.
+# ---------------------------------------------------------------------------
+project:
+  profile_prefix: eng-
+  model: openrouter/deepseek/deepseek-v4-flash-0731
+  port_range: ["8650", "8699"]
+
+# ---------------------------------------------------------------------------
+# Model Routing Tiers (OpenRouter routes)
+# ---------------------------------------------------------------------------
+models:
+  planner: openrouter/z-ai/glm-5.2
+  builder: openrouter/deepseek/deepseek-v4-flash-0731
+  designer: openrouter/google/gemini-3.7-flash
+  qa: openrouter/deepseek/deepseek-v4-flash-0731
+  security: openrouter/deepseek/deepseek-v4-flash-0731
+  infra: openrouter/deepseek/deepseek-v4-flash-0731
+  assistant: openrouter/deepseek/deepseek-v4-flash
+
+# ---------------------------------------------------------------------------
+# This instance's OWN services. Loopback ports, all verified free.
+# ---------------------------------------------------------------------------
+services:
+  couchdb:
+    url: http://127.0.0.1:5985
+    database: ippang
+  qdrant:
+    url: http://127.0.0.1:6335
+    collection: vault_project
+  ntfy:
+    url: http://127.0.0.1:8081
+  hermes_dashboard:
+    url: http://127.0.0.1:9119
+    port: "9119"
+
+# ---------------------------------------------------------------------------
+# Workspace layout. Underscore-prefixed names are reserved.
+# ---------------------------------------------------------------------------
+workspace:
+  root: "$HOME/ippang"
+  projects: "$HOME/ippang/projects"
+  vault: "$HOME/ippang/vault-project"
+  personal_vault: "$HOME/ippang/vault-personal"
+
+# ---------------------------------------------------------------------------
+# Public hostnames, served by Caddy.
+# ---------------------------------------------------------------------------
+network:
+  public_hosts:
+    couchdb: couch.work.ghiath.id
+    ntfy: ntfy.work.ghiath.id
+    hermes_dashboard: hermes.work.ghiath.id
+  preview_domain: projects.ghiath.id
+  keirouter_base_url: http://localhost:20180/v1
+  compose_project: ippang
+  private_network: ippang_default
+  ingress_network: ghiath_default
+
+defaults:
+  use_rtk: true # RTK (Rust Token Killer) command log compressor
+
+platform_skills:
+  android:
+    local: [android-dev]
+    repos:
+      - chrisbanes/skills
+  kmp:
+    local: [android-dev]
+    repos:
+      - chrisbanes/skills
+  mobile:
+    local: [android-dev]
+    repos:
+      - chrisbanes/skills
+  web:
+    local: [web-dev]
+  astro:
+    local: [web-dev]
+  react:
+    local: [web-dev]
+  backend:
+    local: [backend-dev]

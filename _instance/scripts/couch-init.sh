@@ -12,7 +12,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 getenv() { { grep -E "^$1=" "$ROOT/.env" || true; } | head -n1 | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]\$//"; }
 CU="$(getenv COUCHDB_USER)"; CP="$(getenv COUCHDB_PASSWORD)"
 HOST="$COUCHDB_URL"
