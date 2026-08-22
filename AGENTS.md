@@ -67,3 +67,8 @@ All generated codebases are located under the `projects/` directory (`projects/{
    - Backend APIs deploy under `https://endpoint.projects.ghiath.id/{{appname}}`.
    - Admin Web Dashboards deploy under `https://admin.projects.ghiath.id/{{appname}}`.
    - User Web Pages deploy under `https://projects.ghiath.id/{{appname}}`.
+
+11. **Obsidian Vault Management**:
+   - Project lifecycle notes are stored under `vault-project/{{appname}}/`.
+   - Frontmatter statuses transition deterministically (`status: backlog` -> `status: in-progress` -> `status: done`).
+   - Append execution logs and build summaries to `20-task-log.md` and `40-reports.md`.
