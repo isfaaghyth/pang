@@ -1,6 +1,6 @@
 # Obsidian Vault & Agentic Workflow Management
 
-This skill teaches Antigravity how to interact with your local Obsidian vault (`~/ippang/vault-project/`) and manage your agentic project lifecycle notes.
+This skill teaches AI coding agents across any platform (Antigravity, Claude Code, Cursor, Codex, OpenCode, Aider) how to interact with your local Obsidian vault (`~/ippang/vault-project/`) and manage your agentic project lifecycle notes.
 
 ## Vault Structure & Notes
 
@@ -15,7 +15,7 @@ Each project in your workspace maintains a corresponding vault folder under `vau
 
 ## Status Transitions
 
-Antigravity updates the frontmatter of `00-context.md` during task execution:
+The AI agent updates the frontmatter of `00-context.md` during task execution:
 
 1. **Backlog to In-Progress**: When a project is picked up for development, update `status: backlog` to `status: in-progress`.
 2. **In-Progress to Done**: When code is built, verified, tested, and reported, update `status: in-progress` to `status: done`.
