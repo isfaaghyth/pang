@@ -2,7 +2,7 @@
 
 **ippang** is a self-hosted, agentic software-engineering system.
 You describe a project in a note or over Telegram; an AI agent picks it up, confirms the platform with you, scaffolds a real codebase under `projects/`, and provisions infrastructure and ingress routes automatically.
-It is built to run alongside a personal `ghiath` assistant instance without touching it.
+It is built to run as a fully isolated engineering system alongside existing server environments.
 
 The design philosophy:
 
@@ -84,10 +84,10 @@ Configure your DNS records once; new projects route automatically without per-pr
 
 | Resource Type | Domain & Path Pattern | Example |
 | --- | --- | --- |
-| **Backend APIs** | `https://endpoint.projects.ghiath.id/{{appname}}` | `https://endpoint.projects.ghiath.id/noteapp/v1` |
-| **Admin Dashboards** | `https://admin.projects.ghiath.id/{{appname}}` | `https://admin.projects.ghiath.id/noteapp` |
-| **User Web Pages** | `https://projects.ghiath.id/{{appname}}` | `https://projects.ghiath.id/noteapp` |
-| **Hermes Dashboard** | `https://dash.ghiath.id` | Web UI on port 9119 |
+| **Backend APIs** | `https://endpoint.projects.domain.com/{{appname}}` | `https://endpoint.projects.domain.com/noteapp/v1` |
+| **Admin Dashboards** | `https://admin.projects.domain.com/{{appname}}` | `https://admin.projects.domain.com/noteapp` |
+| **User Web Pages** | `https://projects.domain.com/{{appname}}` | `https://projects.domain.com/noteapp` |
+| **Hermes Dashboard** | `https://dash.domain.com` | Web UI on port 9119 |
 
 ---
 
@@ -109,7 +109,7 @@ Configure your DNS records once; new projects route automatically without per-pr
 | KeiRouter | <http://localhost:20180> | LLM gateway UI. |
 | CouchDB | <http://localhost:5985/_utils/> | Backs the Obsidian vault sync. |
 | Qdrant | <http://localhost:6335/dashboard> | Vector store dashboard over vault notes. |
-| Hermes Web Dashboard | <http://localhost:9119> | Hermes Agent Web UI (or `dash.ghiath.id` / `hermes.work.ghiath.id`). |
+| Hermes Web Dashboard | <http://localhost:9119> | Hermes Agent Web UI. |
 | ntfy | <http://localhost:8081> | Push notification server. |
 
 ---
