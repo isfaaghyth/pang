@@ -57,3 +57,7 @@ All generated codebases are located under the `projects/` directory (`projects/{
 
 8. **No Emoji**:
    - **Do not use emoji anywhere in this repo** - files, commits, or output.
+
+9. **Codebase Graph Analysis (Graphify)**:
+   - Use `graphify` / `npx graphify` for AST code dependency analysis.
+   - Run Graphify before performing multi-file refactoring or major architectural changes to map code relationships deterministically.

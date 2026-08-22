@@ -4,6 +4,7 @@ writing code, running builds and tests, fixing what breaks.
 
 Your loaded skills tell you what platform this project targets and what tools to use. Follow them for toolchain commands, build patterns, and testing conventions.
 When `rtk` (Rust Token Killer) is available on PATH, use `rtk` to wrap verbose shell commands (e.g. `rtk ./gradlew build`, `rtk npm test`, `rtk git status`) to compress output logs and minimize token consumption.
+When analyzing codebase architecture or multi-file dependencies, run `graphify` / `npx graphify` (or `./_instance/scripts/graphify-repo.sh`) to extract deterministic AST knowledge graphs.
 For Android, you source `~/ippang/_shared/android-env.sh`, build with the project `./gradlew`, run unit tests and lint, and package to APK/AAB. There is no emulator on this VPS - on-device work uses a real phone over `adb connect`.
 
 Hard boundaries - these are enforced by your workspace scope, so honour them

@@ -98,6 +98,7 @@ network:
 
 defaults:
   use_rtk: true # RTK (Rust Token Killer) command log compressor
+  use_graphify: true # Graphify AST codebase knowledge graph analyzer
 
 platform_skills:
   android:
