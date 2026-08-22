@@ -8,8 +8,7 @@
 instance: ippang
 
 isolation:
-  deny_paths:
-    - "$HOME/ghiath"
+  deny_paths: []
   shared_resources:
     - keirouter
 
@@ -26,7 +25,7 @@ orchestrator:
 
 # ---------------------------------------------------------------------------
 # Personal / Home Assistant Configuration (Single consolidated assistant)
-# Direct chat: Isfa vs Wife tailored profiles
+# Direct chat: User vs Spouse tailored profiles
 # Group chat: Shared family context
 # ---------------------------------------------------------------------------
 assistant:
@@ -87,18 +86,18 @@ workspace:
 # ---------------------------------------------------------------------------
 network:
   public_hosts:
-    couchdb: couch.work.ghiath.id
-    ntfy: ntfy.work.ghiath.id
-    hermes_dashboard: hermes.work.ghiath.id
-  preview_domain: projects.ghiath.id
+    couchdb: couch.work.domain.com
+    ntfy: ntfy.work.domain.com
+    hermes_dashboard: hermes.work.domain.com
+  preview_domain: projects.domain.com
   path_ingress:
-    endpoint_domain: endpoint.projects.ghiath.id
-    admin_domain: admin.projects.ghiath.id
-    user_domain: projects.ghiath.id
+    endpoint_domain: endpoint.projects.domain.com
+    admin_domain: admin.projects.domain.com
+    user_domain: projects.domain.com
   keirouter_base_url: http://localhost:20180/v1
   compose_project: ippang
   private_network: ippang_default
-  ingress_network: ghiath_default
+  ingress_network: shared_ingress
 
 defaults:
   use_rtk: true # RTK (Rust Token Killer) command log compressor

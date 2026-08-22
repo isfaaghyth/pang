@@ -47,7 +47,7 @@ services:
     networks:
       default:            # private ippang_default
         aliases: [couchdb]   # so intra-stack config can still say "couchdb"
-      ghiath_shared: {}   # exposed here only as "work-couchdb"
+      shared_ingress: {}   # exposed here only as "work-couchdb"
 
   # ---------------------------------------------------------------------------
   # Qdrant - own vector store. PRIVATE: no public ingress, no shared network.
@@ -86,7 +86,7 @@ services:
     networks:
       default:
         aliases: [ntfy]   # intra-stack publishers reach it as http://ntfy:80
-      ghiath_shared: {}   # exposed as "work-ntfy"
+      shared_ingress: {}   # exposed as "work-ntfy"
 
   # ---------------------------------------------------------------------------
   # LiveSync bridge - filesystem vault <-> the work couchdb. PRIVATE network
@@ -149,15 +149,11 @@ services:
       - ${ENG_VAULT:-../vault-project}:/vault:ro
     networks:
       default: {}
-      ghiath_shared: {}
+      shared_ingress: {}
 
 networks:
   default:
     name: ippang_default
-  # The personal stack's network. external: true = "already exists, attach only,
-  # never create or remove it". `docker compose down` here therefore leaves it -
-  # and the personal stack - completely untouched. It must exist first, which on
-  # this VPS it always does (the personal stack is production and stays up).
-  ghiath_shared:
+  shared_ingress:
     external: true
-    name: ghiath_default
+    name: shared_ingress
