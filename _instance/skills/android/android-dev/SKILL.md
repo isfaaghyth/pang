@@ -39,6 +39,10 @@ specifically you usually do not even need the env: `scaffold.sh` writes
 Always pass `--no-metrics` to `android`. It reports command and flag usage to
 Google by default, and this is an unattended box.
 
+## Token Optimization (`rtk`)
+
+When `rtk` (Rust Token Killer) is available on the host PATH, wrap verbose Gradle / ADB / CLI commands with `rtk` (e.g. `rtk ./gradlew assembleDebug`, `rtk ./gradlew testDebugUnitTest`, `rtk adb devices`) to compress log outputs and minimize token consumption by 60–90%.
+
 ## Official guidance: `android docs` and `android skills`
 
 Before guessing at an API, ask the Android Knowledge Base — it is current, and

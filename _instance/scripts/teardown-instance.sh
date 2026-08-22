@@ -13,7 +13,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 
 KEEP="${1:-}"
 did() { printf '    \033[32mdone\033[0m  %s\n' "$1"; }

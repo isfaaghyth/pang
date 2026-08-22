@@ -242,6 +242,17 @@ Confirm ghiath's two jobs are still registered and untouched:
 hermes cron list | grep -E 'ghiath|ippang'   # expect ghiath-* AND ippang-projects
 ```
 
+### 6b. Provision Hermes Web Dashboard
+
+To access the web dashboard interface for Hermes:
+
+```bash
+./scripts/setup-hermes-dashboard.sh --port 9119
+```
+
+This starts `hermes-dashboard.service` listening on `127.0.0.1:9119`. Reverse proxy `hermes.work.ghiath.id` or direct SSH tunnel to port `9119` gives web browser access to the dashboard.
+
+
 ### 6c. End-to-end test with a throwaway project
 
 ```bash

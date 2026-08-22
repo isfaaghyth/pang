@@ -12,6 +12,18 @@
 IPPANG_ROLE_BEGIN="<!-- ippang:role:begin - managed by provision, edits here are overwritten -->"
 IPPANG_ROLE_END="<!-- ippang:role:end -->"
 
+# seed_skill <profile> <skill-name>  - copy ONE named skill into the profile.
+seed_skill() {
+	local profile="$1" skill="$2" base_dir src dest
+	base_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../skills" && pwd)"
+	src="$(find "$base_dir" -maxdepth 4 -type d -name "$skill" | head -n1)"
+	[ -n "$src" ] && [ -d "$src" ] || { echo "    WARN  skill '$skill' not found in $base_dir" >&2; return 0; }
+	dest="$HOME/.hermes/profiles/$profile/skills/custom/$skill"
+	mkdir -p "$dest"
+	cp -R "$src/." "$dest/"
+	echo "    done  seeded skill [$skill] -> $profile"
+}
+
 # seed_skills <profile>  - copy every skill under _instance/skills/ into the
 # profile's custom skills dir. Additive; never removes a hand-placed skill.
 seed_skills() {
@@ -46,6 +58,11 @@ write_soul() {
 
 	{
 		printf '\n%s\n' "$IPPANG_ROLE_BEGIN"
+		local agents_md="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/AGENTS.md"
+		if [ -f "$agents_md" ]; then
+			cat "$agents_md"
+			printf '\n---\n\n'
+		fi
 		if [ -n "$project" ]; then
 			sed "s/__PROJECT__/$project/g" "$rolefile"
 		else

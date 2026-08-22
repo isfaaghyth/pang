@@ -31,7 +31,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 # shellcheck disable=SC1091
-source "$ROOT/agents.conf" 2>/dev/null || source "$ROOT/agents.conf.example"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 
 # Target API + build tools. Override per your app.
 ANDROID_PLATFORM="${ANDROID_PLATFORM:-android-36}"

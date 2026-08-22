@@ -25,7 +25,9 @@ ROOT="$(pwd)"
 # ${ENG_COLLECTION}, etc. agents.conf is config, not secrets, so exporting is fine.
 set -a
 # shellcheck disable=SC1091
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 # shellcheck disable=SC1091
 source "$ROOT/.env"
 set +a
@@ -34,7 +36,7 @@ step() { printf '\n\033[1m==> %s\033[0m\n' "$1"; }
 skip() { printf '    \033[33mskip\033[0m  %s\n' "$1"; }
 did()  { printf '    \033[32mdone\033[0m  %s\n' "$1"; }
 
-DC=(sudo docker compose --project-name "$COMPOSE_PROJECT_NAME" -f "$ROOT/docker-compose.yml")
+DC=(sudo HOME="$HOME" docker compose --project-name "$COMPOSE_PROJECT_NAME" -f "$ROOT/docker-compose.yml")
 # shellcheck source=lib-profile.sh
 source "$ROOT/scripts/lib-profile.sh"
 

@@ -47,7 +47,7 @@ services:
     networks:
       default:            # private ippang_default
         aliases: [couchdb]   # so intra-stack config can still say "couchdb"
-      ghiath_shared: {}   # exposed here only as "work-couchdb"
+      shared_ingress: {}   # exposed here only as "work-couchdb"
 
   # ---------------------------------------------------------------------------
   # Qdrant - own vector store. PRIVATE: no public ingress, no shared network.
@@ -86,7 +86,7 @@ services:
     networks:
       default:
         aliases: [ntfy]   # intra-stack publishers reach it as http://ntfy:80
-      ghiath_shared: {}   # exposed as "work-ntfy"
+      shared_ingress: {}   # exposed as "work-ntfy"
 
   # ---------------------------------------------------------------------------
   # LiveSync bridge - filesystem vault <-> the work couchdb. PRIVATE network
@@ -107,7 +107,7 @@ services:
     depends_on: [work-couchdb]
     volumes:
       - ./livesync-bridge/config.json:/app/dat/config.json:ro
-      - ${ENG_VAULT}:/app/data/vault-project
+      - ${ENG_VAULT:-../vault-project}:/app/data/vault-project
 
   # ---------------------------------------------------------------------------
   # Qdrant indexer - semantic index over the engineering vault only. PRIVATE.
@@ -125,15 +125,35 @@ services:
       VAULT_PATH: /vault
       POLL_INTERVAL_SECONDS: "30"
     volumes:
-      - ${ENG_VAULT}:/vault:ro
+      - ${ENG_VAULT:-../vault-project}:/vault:ro
+
+  # ---------------------------------------------------------------------------
+  # Hermes Web Dashboard - exposes the Hermes web interface on port 9119.
+  # ---------------------------------------------------------------------------
+  hermes-dashboard:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.11-slim
+        WORKDIR /app
+        RUN pip install --no-cache-dir hermes-agent
+        EXPOSE 9119
+        CMD ["hermes", "dashboard", "--port", "9119", "--host", "127.0.0.1", "--skip-build", "--no-open"]
+    image: ippang-hermes-dashboard
+    container_name: ippang-hermes-dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9119:9119"
+    volumes:
+      - ${HOME}/.hermes:/root/.hermes
+      - ${ENG_VAULT:-../vault-project}:/vault:ro
+    networks:
+      default: {}
+      shared_ingress: {}
 
 networks:
   default:
     name: ippang_default
-  # The personal stack's network. external: true = "already exists, attach only,
-  # never create or remove it". `docker compose down` here therefore leaves it -
-  # and the personal stack - completely untouched. It must exist first, which on
-  # this VPS it always does (the personal stack is production and stays up).
-  ghiath_shared:
+  shared_ingress:
     external: true
-    name: ghiath_default
+    name: shared_ingress

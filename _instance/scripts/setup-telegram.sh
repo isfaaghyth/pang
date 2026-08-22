@@ -15,7 +15,9 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source agents.conf
+# shellcheck source=scripts/lib-config.sh
+source "scripts/lib-config.sh"
+_load_config "."
 getenv() { grep -E "^$1=" .env | head -n1 | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]\$//"; }
 TOKEN="$(getenv ENG_TELEGRAM_BOT_TOKEN)"; CHAT="$(getenv TELEGRAM_CHAT_ID)"
 

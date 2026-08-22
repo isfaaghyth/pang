@@ -56,7 +56,9 @@ fi
 # file, so exporting it is fine.
 set -a
 # shellcheck disable=SC1091
-source "$ROOT/agents.conf"
+# shellcheck source=lib-config.sh
+source "$ROOT/scripts/lib-config.sh"
+_load_config "$ROOT"
 source "$ROOT/.env"
 set +a
 
