@@ -61,3 +61,9 @@ All generated codebases are located under the `projects/` directory (`projects/{
 9. **Codebase Graph Analysis (Graphify)**:
    - Use `graphify` / `npx graphify` for AST code dependency analysis.
    - Run Graphify before performing multi-file refactoring or major architectural changes to map code relationships deterministically.
+
+10. **Path-Based Ingress Routing**:
+   - Web and backend deployments utilize path-based routing under single base subdomains.
+   - Backend APIs deploy under `https://endpoint.projects.ghiath.id/{{appname}}`.
+   - Admin Web Dashboards deploy under `https://admin.projects.ghiath.id/{{appname}}`.
+   - User Web Pages deploy under `https://projects.ghiath.id/{{appname}}`.

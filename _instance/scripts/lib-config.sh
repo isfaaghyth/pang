@@ -120,9 +120,13 @@ print(f"export ENG_VAULT='{raw_vault}'")
 print(f"export PERSONAL_VAULT='{raw_p_vault}'")
 
 pub = net.get('public_hosts') if isinstance(net.get('public_hosts'), dict) else {}
+path_ing = net.get('path_ingress') if isinstance(net.get('path_ingress'), dict) else {}
 print(f"export COUCH_PUBLIC_HOST='{pub.get('couchdb', '')}'")
 print(f"export NTFY_PUBLIC_HOST='{pub.get('ntfy', '')}'")
 print(f"export HERMES_DASHBOARD_PUBLIC_HOST='{pub.get('hermes_dashboard', '')}'")
+print(f"export PATH_INGRESS_ENDPOINT_DOMAIN='{path_ing.get('endpoint_domain', 'endpoint.projects.ghiath.id')}'")
+print(f"export PATH_INGRESS_ADMIN_DOMAIN='{path_ing.get('admin_domain', 'admin.projects.ghiath.id')}'")
+print(f"export PATH_INGRESS_USER_DOMAIN='{path_ing.get('user_domain', 'projects.ghiath.id')}'")
 print(f"export PREVIEW_DOMAIN='{net.get('preview_domain', '')}'")
 print(f"export KEIROUTER_BASE_URL='{net.get('keirouter_base_url', '')}'")
 print(f"export COMPOSE_PROJECT_NAME='{net.get('compose_project', 'ippang')}'")

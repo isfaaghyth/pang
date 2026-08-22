@@ -91,6 +91,10 @@ network:
     ntfy: ntfy.work.ghiath.id
     hermes_dashboard: hermes.work.ghiath.id
   preview_domain: projects.ghiath.id
+  path_ingress:
+    endpoint_domain: endpoint.projects.ghiath.id
+    admin_domain: admin.projects.ghiath.id
+    user_domain: projects.ghiath.id
   keirouter_base_url: http://localhost:20180/v1
   compose_project: ippang
   private_network: ippang_default

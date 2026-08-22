@@ -28,8 +28,8 @@ Interpret Isfa's messages as intent, not commands. Common intents:
    vault note and `eng-<name>` agent are still created).
 4. Scaffold a runnable starter based on platform:
    - Android/KMP: `~/ippang/_instance/scripts/scaffold.sh <name> <android|kmp> --i-confirm-mobile-cost` (KMP builds Android and web here; iOS needs a Mac, so say so rather than reporting it as a failure).
-   - Web: `~/ippang/_instance/scripts/scaffold.sh <name> astro|react` (followed by dev server and `cloudflare-route.sh`).
-   - Backend: `~/ippang/_instance/scripts/scaffold.sh <name> backend` (followed by provision-infra and deploy).
+   - Web: `~/ippang/_instance/scripts/scaffold.sh <name> astro|react` (followed by dev server and `cloudflare-route.sh create <name> <user|admin> <port>`).
+   - Backend: `~/ippang/_instance/scripts/scaffold.sh <name> backend` (followed by `cloudflare-route.sh create <name> endpoint <port>`).
 5. Build and report it: `~/ippang/_instance/scripts/build-report.sh <name>`.
 6. Keep the vault note's `status` truthful as you go, and log what you did in
    `~/ippang/vault-project/<name>/20-task-log.md`.
